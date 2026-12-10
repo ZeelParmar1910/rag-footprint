@@ -1,0 +1,5 @@
+run_id,timestamp,git_commit,block,stage,chunk_size,overlap,embed_model,top_k,n_questions,repeat,duration_s,energy_kwh,cpu_energy_kwh,ram_energy_kwh,gpu_energy_kwh,peak_ram_gb,status,note
+3521b25c,2026-12-10T19:42:27,db25211,setup,idle,,,,,,,10.001,3.5434313610421845e-05,7.680459166e-06,2.7753854444421853e-05,0.0,0.091,ok,self-test idle
+92793101,2026-12-10T19:42:39,db25211,setup,idle,,,,,,,10.0,7.350366527839344e-05,4.602832944500001e-05,2.7475335833393423e-05,0.0,0.095,ok,self-test busy loop
+381d60a6,2026-12-10T21:17:43,db25211,setup,load,512,0.1,bge-small,,,,13.636,8.229181888895544e-05,4.4445701389e-05,3.7846117499955454e-05,0.0,0.665,ok,"manual build, may include download"
+53c366a0,2026-12-10T21:20:28,db25211,setup,index,512,0.1,bge-small,,,,162.88,0.0011672232338894764,0.000715475388055999,0.0004517478458334757,0.0,1.094,ok,"manual build, may include download"

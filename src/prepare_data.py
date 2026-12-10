@@ -1,7 +1,7 @@
 """Step 3: download SQuAD v1.1 dev, verify it, join paragraphs per article,
 and save documents, questions (with answer positions) and the fixed samples.
 
-Run from the project folder:  python src\prepare_data.py
+Run from the project folder:  python src/prepare_data.py
 """
 import hashlib
 import json

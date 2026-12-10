@@ -17,7 +17,9 @@ Items marked TODO are filled in at the step named beside them, before the full r
 
 - SQuAD v1.1 development set, https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json
 - Licence: CC BY-SA 4.0. Credited in all outputs.
-- Checksums and counts: TODO (Step 3, copy from `results/dataset_info.json`).
+- File size 4,854,279 bytes. MD5 3e85deb501d4e538b6bc56f786231552.
+  SHA-256 95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9.
+- 48 articles, 2,067 paragraphs, 10,570 questions. All answer positions verified.
 - Paragraphs of the same article are joined into one document, separated by a blank line.
 - Retrieval quality uses all questions. Answer generation uses a fixed random sample
   (seed 42) saved in `data/sample500.json`. The sample is drawn once and never redrawn.
