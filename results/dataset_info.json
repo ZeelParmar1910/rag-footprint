@@ -1,0 +1,11 @@
+{
+  "url": "https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json",
+  "md5": "3e85deb501d4e538b6bc56f786231552",
+  "sha256": "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9",
+  "file_bytes": 4854279,
+  "articles": 48,
+  "paragraphs": 2067,
+  "questions": 10570,
+  "mismatched_spans": 0,
+  "sample_seed": 42
+}
