@@ -49,7 +49,7 @@ closed, updates and sleep switched off, laptop not used during runs.
   BAAI/bge-base-en-v1.5, BAAI/bge-large-en-v1.5.
 - Language model: Qwen/Qwen2.5-1.5B-Instruct, greedy decoding (no sampling),
   at most 64 new tokens.
-- Model revision hashes and licences: TODO (recorded when each model is first downloaded).
+- bge-small-en-v1.5 revision 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a, 133.4 MB of weights.
 - Random seed: 42 everywhere.
 
 ## 5. How energy is measured

@@ -1,3 +1,4 @@
 ﻿data/
 indexes/
 .venv/
+__pycache__/
