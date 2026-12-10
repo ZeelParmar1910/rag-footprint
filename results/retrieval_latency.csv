@@ -1,3 +1,4 @@
 chunk_size,overlap,embed_model,block,repeat,n_questions,median_ms,p95_ms,mean_ms
 512,0.1,bge-small,setup,,20,21.903,26.635,22.803
 512,0.1,bge-small,setup,,10570,23.027,28.012,23.182
+128,0.1,bge-small,setup,,10570,25.141,30.49,25.45
