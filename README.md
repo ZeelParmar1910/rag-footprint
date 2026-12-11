@@ -11,16 +11,16 @@ time, tokens, energy and answer quality of a small RAG system. Data: SQuAD v1.1 
 **Read `PROTOCOL.md` first.** It is the agreed method: dataset, hardware, metrics, repeats,
 exclusion rules. A few items in it are still marked TODO.
 
-## Status (11 December 2026)
+## Status (11 December 2026, after block A)
 
 | Part | Owner | Status |
 | --- | --- | --- |
-| Environment, protocol, run log, CodeCarbon check | shared / Amal | Done (protocol has open TODOs) |
+| Environment, protocol (version 1.1), run log, CodeCarbon check | shared / Amal | Done (protocol TODOs left for blocks B and C) |
 | Data preparation | Zeel | Done |
 | Chunking (12 setups) | Zeel | Done |
 | Index builder and retrieval evaluation | Zeel | Done, works for all 4 embedding models |
 | RQ1 quality pass: hit rates for 12 chunk setups | Zeel | Done |
-| RQ1 timed runs: 12 setups x 10 repeats | Zeel | In progress |
+| RQ1 timed runs: 12 setups x 10 repeats (block A) | Zeel | Done |
 | RQ1 analysis: summary table, confidence ranges, storage-vs-quality plot | Vighnajit | To do |
 | RQ2: runs for the 4 embedding models | Niraj, Deepika | To do |
 | Answer generation and EM / F1 scoring | Niraj, Deepika | To do (not written yet) |
@@ -37,7 +37,9 @@ exclusion rules. A few items in it are still marked TODO.
   and `bge-large`. Do not rewrite them.
 - Write the RQ2 run script. The easiest way is to copy `src/run_chunks.py` and loop over
   the 4 models at the baseline (512 tokens, 10% overlap) instead of over chunk setups.
-  Use block name `B` in the log.
+  Use block name `B` in the log. Keep the same design as block A: hit rates once per
+  model on all 10,570 questions, and 10 timed repeats that build the index and retrieve
+  for `data/sample1000.json`. The bge-small baseline is already measured in block A.
 - Write `src/generate.py` (Qwen2.5-1.5B-Instruct, greedy, at most 64 new tokens) and
   `src/scoring.py` (official SQuAD exact match and F1). Zeel's top-k runs need these.
 - Record each model's revision hash and licence in `PROTOCOL.md` section 4. The revision
@@ -83,9 +85,11 @@ exclusion rules. A few items in it are still marked TODO.
 2. Laptop plugged in, same power mode, other programs closed, not used during runs.
 3. Never edit `results/run_log.csv` by hand. Slow or failed runs are marked `excluded`,
    not deleted.
-4. Indexing cost (`load`, `index`) and query cost (`retrieve`, `generate`) are logged as
+4. Keep each measuring session to about one hour, then let the laptop cool down. In
+   block A a four-hour session ran 25 to 30% slower than a short one (see below).
+5. Indexing cost (`load`, `index`) and query cost (`retrieve`, `generate`) are logged as
    separate stages and are not added together without saying so.
-5. CPU energy is measured (processor counters via Windows EMI). RAM energy is a fixed
+6. CPU energy is measured (processor counters via Windows EMI). RAM energy is a fixed
    10 W estimate. Report them separately, and always call energy and CO2 "estimated".
 
 ## Setup
@@ -125,13 +129,20 @@ recreate them.
 | `results/index_info.csv` | Per index: chunks, dimensions, vector and text size, model size and revision, truncated fraction |
 | `results/hits/*.csv` | One row per question: strict and lenient hit and retrieved tokens for each k |
 | `results/retrieval_latency.csv` | Median and 95th percentile retrieval latency per run |
-| `results/run_log.csv` | One row per measured stage: duration, energy, peak memory, status |
+| `results/run_log.csv` | One row per measured stage: duration, energy, peak memory, status. Use rows with block `A` and status `ok` for RQ1; `excluded` rows are kept on purpose |
+| `results/done_A.jsonl` | Which timed runs of block A are finished (used to resume) |
 
-## RQ1 results so far
+## RQ1 results (block A)
 
-Strict hit rate on all 10,570 questions, embedding model bge-small-en-v1.5. A strict hit
-means a retrieved chunk comes from the correct article and contains the answer's position.
-Index size is vectors plus chunk text. Time and energy numbers follow after the timed runs.
+Embedding model bge-small-en-v1.5. Confidence ranges, energy figures and verdicts against
+the 2-point limit come from the analysis (Vighnajit); the numbers below are read directly
+from the result files.
+
+### Quality and storage
+
+Strict hit rate on all 10,570 questions. A strict hit means a retrieved chunk comes from
+the correct article and contains the answer's position. Index size is vectors plus chunk
+text. These numbers are exact and do not change between runs.
 
 | Chunk size | Overlap | Chunks | Index size (MB) | Hit rate at 4 chunks | Hit rate at about 2,000 tokens |
 | --- | --- | --- | --- | --- | --- |
@@ -148,11 +159,40 @@ Index size is vectors plus chunk text. Time and energy numbers follow after the 
 | 1,024 | 10% | 376 | 2.39 | 68.69% | 53.99% |
 | 1,024 | 20% | 412 | 2.65 | 69.42% | 55.93% |
 
-First observations (confidence ranges still to be computed):
-- For the same amount of retrieved text, smaller chunks retrieve better.
-- 1,024-token chunks lose 6 to 8 points against the baseline. The embedding model reads
-  only the first 512 tokens of a chunk, so half of each chunk is not embedded.
-- More overlap gives a small gain in hit rate for 10 to 13% more storage per step.
+### Index build time
+
+Median and range over 10 timed repeats (after one round of redoing slow repeats).
+
+| Chunk size | Overlap 0% | Overlap 10% | Overlap 20% |
+| --- | --- | --- | --- |
+| 128 | 97.0 s (91.4 to 119.2) | 134.1 s (102.7 to 150.8) | 126.6 s (114.5 to 153.2) |
+| 256 | 121.3 s (103.8 to 138.3) | 139.8 s (115.8 to 150.0) | 131.7 s (129.8 to 171.9) |
+| 512 | 115.9 s (113.7 to 150.0) | 154.3 s (127.0 to 181.5) | 160.2 s (140.2 to 190.5) |
+| 1,024 | 60.3 s (57.8 to 74.5) | 78.1 s (62.9 to 85.3) | 85.9 s (70.3 to 100.4) |
+
+Retrieval for the 1,000-question sample took a median of 21.8 to 28.1 s in every setup,
+so query time does not depend visibly on chunk size or overlap.
+
+### What the results show so far
+
+- For the same amount of retrieved text (about 2,000 tokens), smaller chunks retrieve
+  better: about 92% at 128 tokens, 85% at 256, 75% at 512 and 54% at 1,024.
+- 1,024-token chunks lose 6 to 8 points against the baseline at 4 chunks. The embedding
+  model reads only the first 512 tokens of a chunk, so half of each chunk is not embedded.
+  They are also the fastest to build, for the same reason.
+- More overlap gives a gain of 0.5 to 3 points in hit rate for 10 to 13% more storage
+  per step.
+- Better retrieval costs storage: the 128-token setups need about two to two-and-a-half
+  times the baseline index size.
+
+### Caution about the timings
+
+The timed runs were done in two sessions on 11 December. The second, four-hour session ran
+about 25 to 30% slower than the first with the laptop untouched. Because the run order was
+shuffled, every setup has repeats from both sessions. The effect of chunk size on build
+time is much larger than this variation. Differences between overlap levels are not:
+they should not be claimed from the build times. Details are in the change log of
+`PROTOCOL.md`.
 
 ## Data and licences
 
