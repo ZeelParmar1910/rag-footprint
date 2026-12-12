@@ -50,6 +50,20 @@ closed, updates and sleep switched off, laptop not used during runs.
 - Language model: Qwen/Qwen2.5-1.5B-Instruct, greedy decoding (no sampling),
   at most 64 new tokens.
 - bge-small-en-v1.5 revision 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a, 133.4 MB of weights.
+### Model revisions and licences
+
+| Model | Revision hash | Licence |
+| --- | --- | --- |
+| sentence-transformers/all-MiniLM-L6-v2 | 1110a243fdf4706b3f48f1d95db1a4f5529b4d41 | Apache 2.0 |
+| BAAI/bge-small-en-v1.5 | 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a | MIT |
+| BAAI/bge-base-en-v1.5 | a5beb1e3e68b9ab74eb54cfd186867f64f240e1a | MIT |
+| BAAI/bge-large-en-v1.5 | d4aa6901d3a41ba39fb536a557fa166f842b0e09 | MIT |
+| Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Apache 2.0 |
+
+Revision hashes were collected from the local development environment.
+The same revisions must be confirmed on the measurement laptop before
+the official experiments.
+
 - Random seed: 42 everywhere.
 
 ## 5. How energy is measured
@@ -164,6 +178,7 @@ Model training, hardware manufacturing, data-centre operation, multi-step questi
 other languages, reranking, approximate search indexes.
 
 ## Change log
+- 12 December 2026: Added model revision hashes and licence information for reproducibility.
 
 | Date | Change | Reason |
 | --- | --- | --- |
