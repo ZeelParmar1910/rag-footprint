@@ -1,384 +1,208 @@
-
+"""Block B: quality on all questions; 40 timed repeats on Block A's fixed sample."""
+import argparse
 import csv
-import statistics
-import random
-import sys
-import subprocess
-import time
 import json
 from pathlib import Path
+import random
+import statistics
+import subprocess
+import sys
+import time
 
-MODELS = [
-    "minilm",
-    "bge-small",
-    "bge-base",
-    "bge-large"
-]
+MODELS = ['minilm', 'bge-small', 'bge-base', 'bge-large']
+CHUNK_SIZE, OVERLAP, REPEATS, SEED = 512, 0.1, 10, 42
+BLOCK = 'B'
+DONE = Path('results/done_B.jsonl')
+LOG = Path('results/run_log.csv')
+TIMED_SAMPLE = Path('data/sample1000.json')
+COOLDOWN_S, IDLE_S = 60, 300
 
-CHUNK_SIZE = 512
-OVERLAP = 0.1
-REPEATS = 10
-SEED = 42
-BLOCK = "B"
+
+def timed_questions():
+    from chunking import load_jsonl
+    questions = load_jsonl('data/questions.jsonl')
+    if not TIMED_SAMPLE.exists():
+        sample = random.Random(SEED).sample(sorted(q['qid'] for q in questions), 1000)
+        TIMED_SAMPLE.write_text(json.dumps(sample), encoding='utf-8')
+    sample = json.loads(TIMED_SAMPLE.read_text(encoding='utf-8'))
+    keep = set(sample)
+    selected = [q for q in questions if q['qid'] in keep]
+    if len(sample) != 1000 or len(keep) != 1000 or len(selected) != 1000:
+        raise ValueError('Expected exactly 1000 unique timed questions')
+    return selected
 
 
 def timed_plan():
-    plan = [
-        (model, repeat)
-        for model in MODELS
-        for repeat in range(REPEATS)
-    ]
-
-    random.Random(SEED).shuffle(plan)
-    return plan
+    jobs = [(m, r) for m in MODELS for r in range(REPEATS)]
+    random.Random(SEED).shuffle(jobs)
+    return jobs
 
 
-def show_plan():
-    plan = timed_plan()
-
-    print("RQ2 Embedding Experiment")
-    print("Block:", BLOCK)
-    print("Chunk size:", CHUNK_SIZE)
-    print("Overlap:", OVERLAP)
-    print("Total runs:", len(plan))
-
-    for i, (model, repeat) in enumerate(plan, 1):
-        print(f"{i}. {model} - Repeat {repeat}")
+def key(m, r):
+    return json.dumps([m, r])
 
 
-def test_embedding(model_key):
-
-    from chunking import chunk_docs, load_jsonl
-    from index import build_index
-    from retrieve import retrieve_all, score_retrieval
-
-    print("Testing model:", model_key)
-
-    docs = load_jsonl("data/docs.jsonl")
-    questions = load_jsonl("data/questions.jsonl")[:5]
-
-    print("Documents loaded:", len(docs))
-    print("Test questions:", len(questions))
-
-    chunks = chunk_docs(
-        docs,
-        CHUNK_SIZE,
-        OVERLAP
-    )
-
-    print("Chunks created:", len(chunks))
-
-    model, emb, info = build_index(
-        chunks,
-        model_key,
-        CHUNK_SIZE,
-        OVERLAP,
-        block="B-test"
-    )
-
-    print("Index created successfully")
-
-    top, latency = retrieve_all(
-        model,
-        model_key,
-        emb,
-        questions,
-        chunk_size=CHUNK_SIZE,
-        overlap=OVERLAP,
-        block="B-test"
-    )
-
-    rows = score_retrieval(
-        questions,
-        chunks,
-        top,
-        CHUNK_SIZE
-    )
-
-    print("\nRetrieval results:")
-
-    for row in rows:
-        print(row)
-
-    print("\nTest completed successfully!")
+def done_keys():
+    return set(DONE.read_text(encoding='utf-8').splitlines()) if DONE.exists() else set()
 
 
-def run_quality_job(model_key):
+def mark_done(m, r):
+    DONE.parent.mkdir(parents=True, exist_ok=True)
+    with DONE.open('a', encoding='utf-8') as f:
+        f.write(key(m, r) + '\n')
 
+
+def quality_ready(m):
+    return (Path('results/hits', f'{m}_512_10.csv').exists()
+            and Path('indexes', f'{m}_512_10', 'embeddings.npy').exists()
+            and Path('indexes', f'{m}_512_10', 'chunks.jsonl').exists())
+
+
+def quality_job(m, test=False):
     from chunking import chunk_docs, load_jsonl
     from index import build_index, save_info
-    from retrieve import (
-        retrieve_all,
-        score_retrieval,
-        save_hits,
-        print_summary
-    )
-
-    docs = load_jsonl("data/docs.jsonl")
-    questions = load_jsonl("data/questions.jsonl")
-
-    chunks = chunk_docs(
-        docs, CHUNK_SIZE, OVERLAP
-    )
-
-    model, emb, info = build_index(
-        chunks,
-        model_key,
-        CHUNK_SIZE,
-        OVERLAP,
-        block="B-quality"
-    )
-
-    save_info(info)
-
-    top, _ = retrieve_all(
-        model,
-        model_key,
-        emb,
-        questions,
-        chunk_size=CHUNK_SIZE,
-        overlap=OVERLAP,
-        block="B-quality"
-    )
-
-    rows = score_retrieval(
-        questions, chunks, top, CHUNK_SIZE
-    )
-
-    save_hits(
-        rows, model_key, CHUNK_SIZE, OVERLAP
-    )
-
+    from retrieve import retrieve_all, score_retrieval, save_hits, print_summary
+    questions = load_jsonl('data/questions.jsonl')
+    if test:
+        questions = questions[:5]
+    chunks = chunk_docs(load_jsonl('data/docs.jsonl'), CHUNK_SIZE, OVERLAP)
+    block = 'B-test' if test else 'B-quality'
+    model, emb, info = build_index(chunks, m, CHUNK_SIZE, OVERLAP, block=block)
+    top, _ = retrieve_all(model, m, emb, questions, chunk_size=CHUNK_SIZE,
+                          overlap=OVERLAP, block=block)
+    rows = score_retrieval(questions, chunks, top, CHUNK_SIZE)
+    if not test:
+        save_info(info)
+        save_hits(rows, m, CHUNK_SIZE, OVERLAP)
     print_summary(rows, CHUNK_SIZE)
 
-    print("Quality evaluation completed:", model_key)
 
-DONE_FILE = Path("results/done_B.jsonl")
-COOLDOWN_S = 60
-IDLE_S = 300
+def run_timed_job(m, repeat):
+    from chunking import chunk_docs, load_jsonl
+    from index import build_index
+    from retrieve import retrieve_all, save_latency
+    questions = timed_questions()
+    chunks = chunk_docs(load_jsonl('data/docs.jsonl'), CHUNK_SIZE, OVERLAP)
+    model, emb, _ = build_index(chunks, m, CHUNK_SIZE, OVERLAP, block=BLOCK, repeat=repeat)
+    _, latency = retrieve_all(model, m, emb, questions, chunk_size=CHUNK_SIZE,
+                              overlap=OVERLAP, block=BLOCK, repeat=repeat)
+    save_latency(latency, m, CHUNK_SIZE, OVERLAP, block=BLOCK, repeat=repeat)
+
+
+def child(*args):
+    subprocess.run([sys.executable, __file__, *map(str, args)], check=True)
+
+
+def drive_quality():
+    for m in MODELS:
+        if not quality_ready(m):
+            child('--quality-job', m)
+        else:
+            print('Already completed:', m)
 
 
 def drive_timed():
-
-    from measure import Measure
-
-    DONE_FILE.parent.mkdir(
-        parents=True, exist_ok=True
-    )
-
-    done = set()
-
-    if DONE_FILE.exists():
-        done = set(
-            DONE_FILE.read_text().splitlines()
-        )
-
-    plan = timed_plan()
-
-    todo = [
-        (model, repeat)
-        for model, repeat in plan
-        if json.dumps([model, repeat]) not in done
-    ]
-
-    print("Total planned runs:", len(plan))
-    print("Remaining runs:", len(todo))
-
+    todo = [(m, r) for m, r in timed_plan() if key(m, r) not in done_keys()]
+    print(f'{len(todo)} of 40 timed runs remaining')
     if not todo:
-        print("All experiments completed.")
         return
-
-    print("Measuring idle energy for 300 seconds")
-
-    with Measure(
-        "idle", block="B", note="session idle"
-    ):
+    from measure import Measure
+    with Measure('idle', block=BLOCK, note='session idle'):
         time.sleep(IDLE_S)
-
-    for i, (model, repeat) in enumerate(todo, 1):
-
-        print(
-            f"Run {i}/{len(todo)}: "
-            f"{model}, repeat {repeat}"
-        )
-
+    for m, r in todo:
         time.sleep(COOLDOWN_S)
-
-        result = subprocess.run([
-            sys.executable,
-            __file__,
-            "--timed-job",
-            model,
-            str(repeat)
-        ])
-
-        if result.returncode == 0:
-
-            with DONE_FILE.open(
-                "a", encoding="utf-8"
-            ) as f:
-                f.write(
-                    json.dumps([model, repeat])
-                    + "\n"
-                )
-
-            print("Run completed successfully")
-
-        else:
-            print("Run failed. Stopping experiments.")
-            return
-
-    print("All timed experiments completed.")
-
-def drive_quality():
-
-    for i, model_key in enumerate(MODELS, 1):
-
-        hits_file = (
-            Path("results/hits")
-            / f"{model_key}_512_10.csv"
-        )
-
-        if hits_file.exists():
-            print("Already completed:", model_key)
-            continue
-
-        print(
-            f"Quality evaluation {i}/{len(MODELS)}:"
-            f" {model_key}"
-        )
-
-        result = subprocess.run([
-            sys.executable,
-            __file__,
-            "--quality-job",
-            model_key
-        ])
-
-        if result.returncode != 0:
-            print("Quality evaluation failed:", model_key)
-            return
-
-        print("Completed:", model_key)
-
-    print("All quality evaluations completed!")
-
-LOG_FILE = Path("results/run_log.csv")
+        child('--timed-job', m, r)
+        mark_done(m, r)
+        print('Completed', m, r, flush=True)
 
 
 def read_log():
-
-    if not LOG_FILE.exists():
+    if not LOG.exists():
         return []
-
-    with LOG_FILE.open(
-        newline="", encoding="utf-8"
-    ) as f:
+    with LOG.open(newline='', encoding='utf-8') as f:
         return list(csv.DictReader(f))
 
 
 def check():
-
-    rows = [
-        r for r in read_log()
-        if r["block"] == "B"
-        and r["status"] == "ok"
-        and r["stage"] in ("index", "retrieve")
-    ]
-
-    if not rows:
-        print("No official Block B runs found.")
-        return
-
-    groups = {}
-
-    for r in rows:
-
-        key = (
-            r["embed_model"],
-            r["stage"]
-        )
-
-        groups.setdefault(key, []).append(r)
-
+    rows = [r for r in read_log() if r['block'] == BLOCK and r['status'] == 'ok']
     flagged = set()
+    for m in MODELS:
+        for stage in ('index', 'retrieve'):
+            group = [r for r in rows if r['embed_model'] == m and r['stage'] == stage]
+            if not group:
+                continue
+            med = statistics.median(float(r['duration_s']) for r in group)
+            print(m, stage, 'n=', len(group), 'median seconds=', med)
+            for r in group:
+                if float(r['duration_s']) > 1.2 * med:
+                    flagged.add((m, int(r['repeat'])))
+    for m, r in sorted(flagged):
+        print(f'SLOW: python src/run_embeddings.py --redo {m} {r}')
+    print(f'{len(done_keys())} of 40 timed runs done; {len(flagged)} slow repeats flagged')
 
-    for (model, stage), records in sorted(groups.items()):
 
-        durations = [
-            float(r["duration_s"])
-            for r in records
-        ]
+def redo(m, repeat):
+    rows = read_log()
+    matched = False
+    for r in rows:
+        if (r['block'] == BLOCK and r['status'] == 'ok' and r['embed_model'] == m
+                and r['repeat'] == str(repeat)):
+            r['status'] = 'excluded'
+            r['note'] = (r['note'] + ' slow repeat, more than 20% above median; redone').strip()
+            matched = True
+    if not matched:
+        print('No matching completed repeat found')
+        return
+    tmp = LOG.with_suffix('.tmp')
+    with tmp.open('w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    tmp.replace(LOG)
+    if DONE.exists():
+        tmp = DONE.with_suffix('.tmp')
+        tmp.write_text(''.join(k + '\n' for k in sorted(done_keys() - {key(m, repeat)})), encoding='utf-8')
+        tmp.replace(DONE)
+    time.sleep(COOLDOWN_S)
+    child('--timed-job', m, repeat)
+    mark_done(m, repeat)
 
-        median = statistics.median(durations)
 
-        print(
-            f"{model} | {stage} | "
-            f"Median: {median:.2f} seconds"
-        )
-
-        for r in records:
-
-            duration = float(r["duration_s"])
-
-            if duration > 1.2 * median:
-
-                repeat = int(r["repeat"])
-                flagged.add((model, repeat))
-
-                print(
-                    f"SLOW RUN: {model}, "
-                    f"repeat {repeat}, "
-                    f"duration {duration:.2f}s"
-                )
-
-    print("Slow repeats flagged:", len(flagged))
-
-    for model, repeat in sorted(flagged):
-
-        print(
-            f"python src/run_embeddings.py "
-            f"--redo {model} {repeat}"
-        )
-
-if __name__ == "__main__":
-
-    if len(sys.argv) == 1 or sys.argv[1] == "--plan":
-        show_plan()
-
-    elif sys.argv[1] == "--test":
-        model_key = (
-            sys.argv[2]
-            if len(sys.argv) > 2
-            else "bge-small"
-        )
-
-        if model_key not in MODELS:
-            raise ValueError("Invalid embedding model")
-
-        test_embedding(model_key)
-
-    
-    elif sys.argv[1] == "--quality-job":
-        run_quality_job(sys.argv[2])
-
-    elif sys.argv[1] == "--timed-job":
-        run_timed_job(
-            sys.argv[2],
-            int(sys.argv[3])
-        )
-
-    elif sys.argv[1] == "--quality":
-
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    g = p.add_mutually_exclusive_group()
+    for flag in ('plan', 'quality', 'timed', 'check'):
+        g.add_argument('--' + flag, action='store_true')
+    g.add_argument('--test', nargs='?', const='bge-small', choices=MODELS)
+    g.add_argument('--quality-job', choices=MODELS)
+    g.add_argument('--timed-job', nargs=2)
+    g.add_argument('--redo', nargs=2)
+    a = p.parse_args()
+    if a.timed_job or a.redo:
+        m, r = a.timed_job or a.redo
+        try:
+            r = int(r)
+        except ValueError:
+            p.error('Repeat must be an integer')
+        if m not in MODELS or not 0 <= r < REPEATS:
+            p.error('Invalid model or repeat (0-9)')
+        (run_timed_job if a.timed_job else redo)(m, r)
+    elif a.quality_job:
+        quality_job(a.quality_job)
+    elif a.test:
+        quality_job(a.test, test=True)
+    elif a.quality:
         drive_quality()
-    elif sys.argv[1] == "--check":
+    elif a.timed:
+        drive_timed()
+    elif a.check:
         check()
-
-    elif sys.argv[1] == "--redo":
-        redo(
-            sys.argv[2],
-            int(sys.argv[3])
-        )
     else:
-        print("Use --plan, --test or --timed")
+        print('Block B: 40 planned runs; 1000 timed questions per run')
+        print('Quality setups ready:', sum(quality_ready(m) for m in MODELS), 'of 4')
+        print('Timed runs done:', len(done_keys()), 'of 40')
+        print(timed_plan())
 
+
+if __name__ == '__main__':
+    main()

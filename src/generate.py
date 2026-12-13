@@ -1,95 +1,44 @@
-
-import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
-
-MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
+"""Shared CPU generation and prompt for all experiments."""
+MODEL_NAME = 'Qwen/Qwen2.5-1.5B-Instruct'
 
 
 def load_generator():
-    tokenizer = AutoTokenizer.from_pretrained(
-        MODEL_NAME
-    )
-
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_NAME,
-        torch_dtype=torch.float32
-    )
-
-    model.to("cpu")
-    model.eval()
-
+    import torch
+    from transformers import AutoTokenizer, AutoModelForCausalLM
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, dtype=torch.float32).to('cpu').eval()
     return tokenizer, model
 
 
-def generate_answer(tokenizer, model, question, context):
+def build_prompt(question, context=None):
+    prompt = 'Answer the question with a short answer only.\n'
+    if context is not None:
+        prompt += 'Context:\n' + context + '\n'
+    return prompt + 'Question: ' + question
 
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "Answer the question using the given "
-                "context. Provide only a short answer."
-            )
-        },
-        {
-            "role": "user",
-            "content": (
-                f"Context: {context}\n"
-                f"Question: {question}"
-            )
-        }
-    ]
 
-    prompt = tokenizer.apply_chat_template(
-        messages,
-        tokenize=False,
-        add_generation_prompt=True
-    )
-
-    inputs = tokenizer(
-        prompt,
-        return_tensors="pt"
-    ).to("cpu")
-
+def generate_with_metrics(tokenizer, model, question, context=None):
+    import torch
+    text = tokenizer.apply_chat_template(
+        [{'role': 'user', 'content': build_prompt(question, context)}],
+        tokenize=False, add_generation_prompt=True)
+    inputs = tokenizer(text, return_tensors='pt', add_special_tokens=False).to('cpu')
+    n = inputs['input_ids'].shape[1]
     with torch.inference_mode():
-        outputs = model.generate(
-            **inputs,
-            max_new_tokens=64,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id
-        )
-
-    generated_tokens = outputs[
-        0, inputs["input_ids"].shape[1]:
-    ]
-
-    answer = tokenizer.decode(
-        generated_tokens,
-        skip_special_tokens=True
-    ).strip()
-
-    return answer
+        output = model.generate(**inputs, do_sample=False, max_new_tokens=64,
+                                pad_token_id=tokenizer.eos_token_id)
+    new = output[0, n:]
+    return tokenizer.decode(new, skip_special_tokens=True).strip(), n, len(new)
 
 
-if __name__ == "__main__":
+def generate_answer(tokenizer, model, question, context=None):
+    return generate_with_metrics(tokenizer, model, question, context)[0]
 
-    print("Loading Qwen model...")
 
-    tokenizer, model = load_generator()
-
-    question = "What is the capital of Germany?"
-    context = "Berlin is the capital of Germany."
-
-    answer = generate_answer(
-        tokenizer,
-        model,
-        question,
-        context
-    )
-
-    print("Question:", question)
-    print("Generated answer:", answer)
-
+if __name__ == '__main__':
     from scoring import score_answer
-
-    print("Scores:", score_answer(answer, ["Berlin"]))
+    tokenizer, model = load_generator()
+    answer = generate_answer(tokenizer, model, 'What is the capital of Germany?',
+                             'Berlin is the capital of Germany.')
+    print('Generated answer:', answer)
+    print('Scores:', score_answer(answer, ['Berlin']))

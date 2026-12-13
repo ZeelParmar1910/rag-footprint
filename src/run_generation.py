@@ -36,16 +36,7 @@ def main():
         selected = ids[:a.k]
         context = '\n\n'.join(chunks[i]['text'] for i in selected)
         start = time.perf_counter()
-        if a.k:
-            answer = generate_answer(tokenizer, model, q['question'], context)
-        else:
-            import torch
-            messages = [{'role':'system','content':'Answer the question. Provide only a short answer.'}, {'role':'user','content':f"Question: {q['question']}"}]
-            prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-            inputs = tokenizer(prompt, return_tensors='pt').to('cpu')
-            with torch.inference_mode():
-                output = model.generate(**inputs, max_new_tokens=64, do_sample=False, pad_token_id=tokenizer.eos_token_id)
-            answer = tokenizer.decode(output[0, inputs['input_ids'].shape[1]:], skip_special_tokens=True).strip()
+        answer = generate_answer(tokenizer, model, q['question'], context if a.k else None)
         elapsed = time.perf_counter() - start
         scores = score_answer(answer, q['answers'])
         rows.append(dict(qid=q['qid'], question=q['question'], reference_answers=json.dumps(q['answers'],ensure_ascii=False), generated_answer=answer, embed_model=a.model if a.k else 'none', top_k=a.k, retrieved_tokens=sum(chunks[i]['n_tokens'] for i in selected), em=scores['em'], f1=scores['f1'], answer_time_s=round(elapsed,3)))

@@ -1,34 +1,97 @@
-"""Block C: CPU generation, fixed SQuAD samples and measured stages."""
+"""Block C: fixed samples, resumable answers, CPU measurements."""
 import argparse
 import csv
 import gc
 import json
+import os
 import pathlib
 import random
 import subprocess
 import sys
 import time
 
-MODEL = 'Qwen/Qwen2.5-1.5B-Instruct'
-SETUPS = [('minilm',4), ('bge-small',4), ('bge-base',4), ('bge-large',4)] + [('bge-small',k) for k in (1,3,5,10)] + [('none',0)]
+SETUPS = [(m, 4) for m in ('minilm', 'bge-small', 'bge-base', 'bge-large')] + [('bge-small', k) for k in (1, 3, 5, 10)] + [('none', 0)]
+PILOT = 'data/pilot20.json'
+FULL = 'data/sample200.json'
+FIELDS = ['qid', 'question', 'references', 'answer', 'retrieved_tokens', 'prompt_tokens', 'generated_tokens', 'answer_time_s', 'em', 'f1']
+
+
+def sample_ids(sample):
+    ids = json.loads(pathlib.Path(sample).read_text(encoding='utf-8'))
+    expected = {PILOT: 20, FULL: 200}.get(sample)
+    if not ids or len(ids) != len(set(ids)) or (expected and len(ids) != expected):
+        raise ValueError('Invalid sample IDs or sample size')
+    return set(ids)
+
+
+def output_path(model, k, repeat, block):
+    return pathlib.Path('results/generation') / f'{block}_{model}_k{k}_r{repeat}.csv'
+
+
+def read_rows(out, keep):
+    if not out.exists():
+        return []
+    with out.open(newline='', encoding='utf-8') as f:
+        reader = csv.DictReader(f, strict=True)
+        if reader.fieldnames != FIELDS:
+            raise ValueError(f'Unexpected CSV header: {out}')
+        rows = list(reader)
+    seen = set()
+    for row in rows:
+        if None in row or any(row.get(c) is None for c in FIELDS) or row['qid'] not in keep or row['qid'] in seen:
+            raise ValueError(f'Invalid or duplicate row in {out}; inspect before resuming')
+        for c in FIELDS[4:]:
+            float(row[c])
+        seen.add(row['qid'])
+    return rows
+
+
+def save_rows(out, rows):
+    # Atomic checkpoint after every answer: a crash leaves the previous CSV intact.
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix('.tmp')
+    with tmp.open('w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+        f.flush()
+        os.fsync(f.fileno())
+    tmp.replace(out)
 
 
 def run(model_key, k, sample, repeat, block):
     import torch
-    from transformers import AutoTokenizer, AutoModelForCausalLM
-    from chunking import load_jsonl
-    from index import load_index, load_model
+    from chunking import load_jsonl, chunk_docs
+    from index import load_index, load_model, build_index, save_info
     from retrieve import retrieve_all
     from measure import Measure
     from scoring import score_answer
+    from generate import load_generator, generate_with_metrics
     torch.manual_seed(42)
-    keep = set(json.loads(pathlib.Path(sample).read_text(encoding='utf-8')))
-    questions = [q for q in load_jsonl('data/questions.jsonl') if q['qid'] in keep]
-    if len(questions) != len(keep) or not questions:
+    keep = sample_ids(sample)
+    all_questions = [q for q in load_jsonl('data/questions.jsonl') if q['qid'] in keep]
+    if len(all_questions) != len(keep):
         raise ValueError('Sample IDs do not match questions')
-    tags = dict(block=block, chunk_size=512, overlap=0.1, top_k=k, repeat=repeat)
+    out = output_path(model_key, k, repeat, block)
+    rows = read_rows(out, keep)
+    finished = {r['qid'] for r in rows}
+    questions = [q for q in all_questions if q['qid'] not in finished]
+    if not questions:
+        print('Already complete:', out)
+        return
+    # Separate resumed measurements from uninterrupted runs in the log.
+    measured_block = block + '-resume' if rows else block
+    tags = dict(block=measured_block, chunk_size=512, overlap=0.1, top_k=k, repeat=repeat)
     if k:
-        emb, chunks = load_index(model_key, 512, 0.1)
+        try:
+            emb, chunks = load_index(model_key, 512, 0.1)
+        except FileNotFoundError:
+            print('Building missing index:', model_key)
+            chunks = chunk_docs(load_jsonl('data/docs.jsonl'), 512, 0.1)
+            encoder, emb, info = build_index(chunks, model_key, 512, 0.1, block='C-setup')
+            save_info(info)
+            del encoder
+            gc.collect()
         with Measure('load', embed_model=model_key, note='retrieval model', **tags):
             encoder = load_model(model_key)
         top, _ = retrieve_all(encoder, model_key, emb, questions, **tags)
@@ -37,66 +100,72 @@ def run(model_key, k, sample, repeat, block):
         del encoder, emb, chunks
         gc.collect()
     else:
-        contexts, retrieved = ['']*len(questions), [0]*len(questions)
-    with Measure('load', embed_model=model_key, note='Qwen generator', **tags):
-        tokenizer = AutoTokenizer.from_pretrained(MODEL)
-        model = AutoModelForCausalLM.from_pretrained(MODEL).to('cpu').eval()
-    rows = []
-    with Measure('generate', embed_model=model_key, n_questions=len(questions), **tags):
+        contexts, retrieved = [None]*len(questions), [0]*len(questions)
+    with Measure('load', embed_model=model_key, note='Qwen generator float32', **tags):
+        tokenizer, model = load_generator()
+    with Measure('generate', embed_model=model_key, n_questions=len(questions), note=f'previous answers={len(rows)}; includes checkpoint IO', **tags):
         for q, context, n_retrieved in zip(questions, contexts, retrieved):
-            prompt = 'Answer the question with a short answer only.\n'
-            if k:
-                prompt += 'Context:\n' + context + '\n'
-            prompt += 'Question: ' + q['question']
             start = time.perf_counter()
-            text = tokenizer.apply_chat_template([{'role':'user','content':prompt}], tokenize=False, add_generation_prompt=True)
-            inputs = tokenizer(text, return_tensors='pt', add_special_tokens=False)
-            n = inputs['input_ids'].shape[1]
-            with torch.inference_mode():
-                output = model.generate(**inputs, do_sample=False, max_new_tokens=64)
-            new = output[0,n:]
-            answer = tokenizer.decode(new, skip_special_tokens=True).strip()
-            elapsed = time.perf_counter()-start
-            rows.append(dict(qid=q['qid'], question=q['question'], references=json.dumps(q['answers'], ensure_ascii=False), answer=answer, retrieved_tokens=n_retrieved, prompt_tokens=n, generated_tokens=len(new), answer_time_s=elapsed))
-    for row, q in zip(rows, questions):
-        row.update(score_answer(row['answer'], q['answers']))
-    out = pathlib.Path('results/generation') / f'{block}_{model_key}_k{k}_r{repeat}.csv'
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix('.tmp')
-    with tmp.open('w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
-    tmp.replace(out)
-    print(out, 'EM:', sum(r['em'] for r in rows)/len(rows), 'F1:', sum(r['f1'] for r in rows)/len(rows))
+            answer, n, generated = generate_with_metrics(tokenizer, model, q['question'], context)
+            elapsed = time.perf_counter() - start
+            row = dict(qid=q['qid'], question=q['question'], references=json.dumps(q['answers'], ensure_ascii=False), answer=answer, retrieved_tokens=n_retrieved, prompt_tokens=n, generated_tokens=generated, answer_time_s=elapsed)
+            row.update(score_answer(answer, q['answers']))
+            rows.append(row)
+            save_rows(out, rows)
+            print(f'{len(rows)}/{len(keep)} saved', flush=True)
+    print(out, 'EM:', sum(float(r['em']) for r in rows)/len(rows), 'F1:', sum(float(r['f1']) for r in rows)/len(rows))
 
 
-def drive(sample, repeats, block):
+def jobs(pilot=False):
+    if pilot:
+        result = [(m,k,0,'C-pilot',PILOT) for m,k in SETUPS]
+    else:
+        result = [(m,k,0,'C',FULL) for m,k in SETUPS] + [(m,k,r,'C-timed',PILOT) for m,k in SETUPS for r in (1,2)]
+    random.Random(42).shuffle(result)
+    return result
+
+
+def drive(pilot=False):
     from measure import Measure
-    jobs = [(m,k,r) for m,k in SETUPS for r in range(repeats)]
-    random.Random(42).shuffle(jobs)
-    with Measure('idle', block=block, note='session idle'):
+    todo = []
+    for m,k,r,block,sample in jobs(pilot):
+        keep = sample_ids(sample)
+        if len(read_rows(output_path(m,k,r,block), keep)) != len(keep):
+            todo.append((m,k,r,block,sample))
+    print('Remaining jobs:', len(todo))
+    if not todo:
+        return
+    with Measure('idle', block='C-pilot' if pilot else 'C', note='session idle'):
         time.sleep(300)
-    for m,k,r in jobs:
-        out = pathlib.Path('results/generation') / f'{block}_{m}_k{k}_r{r}.csv'
-        if out.exists():
-            continue
+    for m,k,r,block,sample in todo:
         time.sleep(60)
         subprocess.run([sys.executable,__file__,'--model',m,'--k',str(k),'--sample',sample,'--repeat',str(r),'--block',block],check=True)
 
 
 if __name__ == '__main__':
-    p=argparse.ArgumentParser()
-    p.add_argument('--plan',action='store_true')
-    p.add_argument('--pilot',action='store_true'); p.add_argument('--full',action='store_true')
-    p.add_argument('--model',choices=[m for m,k in SETUPS]); p.add_argument('--k',type=int,default=4)
-    p.add_argument('--sample',default=None); p.add_argument('--repeat',type=int,default=0)
-    p.add_argument('--block',default='test'); a=p.parse_args()
+    p = argparse.ArgumentParser(description=__doc__)
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--plan',action='store_true')
+    mode.add_argument('--pilot',action='store_true')
+    mode.add_argument('--full',action='store_true')
+    mode.add_argument('--model',choices=sorted({m for m,k in SETUPS}))
+    p.add_argument('--k',type=int,default=4)
+    p.add_argument('--sample',choices=[PILOT,FULL])
+    p.add_argument('--repeat',type=int,default=0)
+    p.add_argument('--block',default='test')
+    a = p.parse_args()
     if a.plan:
-        for m,k in SETUPS: print(f'{m}: k={k}, 5 repeats')
-        print('Pilot runs: 9; Full runs: 45')
-    elif a.pilot: drive('data/pilot20.json',1,'C-pilot')
+        print('Pilot: 9 setups x 20 questions = 180 answers')
+        print('Full: 9 setups x 200 questions = 1800 answers')
+        print('Extra timed: 9 setups x 2 repeats x 20 questions = 360 answers')
+        print('Full driver: 27 jobs; pilot: 9 jobs')
+        for m,k in SETUPS: print(f'{m}: k={k}')
+    elif a.pilot:
+        drive(True)
     elif a.full:
-        if a.sample not in ('data/sample200.json', 'data/sample500.json'):
-            p.error('Choose the agreed full sample explicitly')
-        drive(a.sample,5,'C')
-    elif a.model and (a.model,a.k) in SETUPS: run(a.model,a.k,a.sample or 'data/pilot20.json',a.repeat,a.block)
-    else: p.error('Choose --pilot, --full or a valid --model and --k combination')
+        if a.sample not in (None,FULL): p.error('--full uses sample200.json')
+        drive()
+    elif (a.model,a.k) in SETUPS:
+        run(a.model,a.k,a.sample or PILOT,a.repeat,a.block)
+    else:
+        p.error('Invalid model and k combination')
