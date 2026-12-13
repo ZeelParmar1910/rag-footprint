@@ -1,0 +1,5 @@
+embed_model,generation_n_questions,em_pct,em_ci_low_pct,em_ci_high_pct,em_diff_pp,em_ci_low_pp,em_ci_high_pp,em_p_value,em_p_holm,f1_pct,f1_ci_low_pct,f1_ci_high_pct,f1_diff_pp,f1_ci_low_pp,f1_ci_high_pp,f1_p_value,f1_p_holm,f1_verdict,generation_status
+minilm,,,,,,,,,,,,,,,,,,,pending
+bge-small,,,,,,,,,,,,,,,,,,,pending
+bge-base,,,,,,,,,,,,,,,,,,,pending
+bge-large,,,,,,,,,,,,,,,,,,,pending

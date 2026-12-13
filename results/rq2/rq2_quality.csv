@@ -1,0 +1,5 @@
+embed_model,n_questions,hit_rate_at_4_pct,hit_ci_low_pct,hit_ci_high_pct,diff_pp,ci_low_pp,ci_high_pp,p_value,verdict,p_holm
+minilm,10570,65.165563,64.238411,66.073794,-9.413434,-10.340587,-8.504967,0.000100,big loss,0.000300
+bge-small,10570,74.578997,73.736991,75.392621,0.000000,,,,baseline,
+bge-base,10570,76.310312,75.487228,77.114475,1.731315,0.983917,2.497635,0.000100,within limits,0.000300
+bge-large,10570,81.693472,80.964995,82.421949,7.114475,6.357616,7.899716,0.000100,within limits,0.000300

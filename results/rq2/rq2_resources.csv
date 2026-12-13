@@ -1,0 +1,5 @@
+embed_model,build_repeats,build_time_median_s,build_time_min_s,build_time_max_s,build_cpu_wh_median,build_cpu_wh_min,build_cpu_wh_max,build_ram_wh_median,build_ram_wh_min,build_ram_wh_max,build_peak_ram_gb_median,build_peak_ram_gb_min,build_peak_ram_gb_max,retrieve_repeats,retrieve_time_median_s,retrieve_time_min_s,retrieve_time_max_s,retrieve_cpu_wh_median,retrieve_cpu_wh_min,retrieve_cpu_wh_max,retrieve_ram_wh_median,retrieve_ram_wh_min,retrieve_ram_wh_max,retrieve_peak_ram_gb_median,retrieve_peak_ram_gb_min,retrieve_peak_ram_gb_max,latency_repeats,latency_median_ms,latency_p95_ms
+minilm,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+bge-small,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+bge-base,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+bge-large,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
