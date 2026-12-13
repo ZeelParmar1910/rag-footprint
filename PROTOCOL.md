@@ -1,6 +1,7 @@
 # Protocol: The Footprint of RAG Components (Project 8)
 
-Version 1.1, 11 December 2026. Version 1.0 was written on 10 December 2026, before any measured run.
+**Version 1.2, 13 December 2026.** Version 1.0 was written on 10 December 2026, before any measured run.
+
 Team: Zeel Dharmendrakumar Parmar, Vighnajit Kailas, Niraj Patil, Deepika Mudireddy, Amal Siby.
 Supervisor: Iftikhar Ahmed. Module: Sustainable Data.
 
@@ -27,10 +28,11 @@ Items marked TODO belong to parts of the project that have not run yet (blocks B
 - Fixed question samples, all drawn once with seed 42 and never redrawn:
   `data/sample1000.json` (timed retrieval repeats), `data/sample500.json` and
   `data/sample200.json` (answer generation), `data/pilot20.json` (pilot).
-- Number of generation questions: 200 per setup
-  (`data/sample200.json`), with one full pass per setup.
-  Two additional timed repeats per setup use
- `data/pilot20.json`.
+- Planned number of generation questions: 200 per setup
+  (`data/sample200.json`), with one full pass per setup. If the
+  pre-agreed pilot fallback rule in section 11 is triggered, 100
+  questions per setup are used instead.
+  Two additional timed repeats per setup use `data/pilot20.json`.
 
 ## 3. Hardware and system
 
@@ -67,7 +69,6 @@ because long sessions on this laptop slow down (see section 10).
 | BGE-large | `d4aa6901d3a41ba39fb536a557fa166f842b0e09` | MIT |
 | Qwen2.5-1.5B-Instruct | `989aa7980e4cf806f80c7fef2b1adb7bc71aa306` | Apache 2.0 |
 
-
 - Language model: Qwen/Qwen2.5-1.5B-Instruct, greedy decoding (no sampling),
   at most 64 new tokens.
 - Random seed: 42 everywhere.
@@ -100,7 +101,7 @@ One setting changes at a time; everything else stays at the baseline.
 | --- | --- | --- | --- | --- | --- |
 | A (RQ1) | Chunk size x overlap | 128, 256, 512, 1,024 tokens x 0%, 10%, 20% (12 setups) | all 10,570 questions, once per setup | 10 per setup; each repeat loads the model, builds the index and retrieves for the 1,000-question sample | Done, 11 Dec 2026 |
 | B (RQ2) | Embedding model | MiniLM-L6, bge-small, bge-base, bge-large | all 10,570 questions, once per model | 10 per model, same design as block A | To do |
-| C (RQ2, RQ3) | Model at k = 4; k for bge-small; no retrieval | 4 models; k = 1, 3, 4, 5, 10; no-retrieval control (9 setups) | 200 questions, once per setup | 2 additional timed repeats of 20 questions per setup | To do |
+| C (RQ2, RQ3) | Model at k = 4; k for bge-small; no retrieval | 4 models; k = 1, 3, 4, 5, 10; no-retrieval control (9 setups) | 200 questions, once per setup (100 if the pilot fallback applies) | 2 additional timed repeats of 20 questions per setup | To do |
 
 The order of timed runs is shuffled with seed 42. Each run starts in a fresh Python
 process, after a 60-second pause.
@@ -159,8 +160,8 @@ measures of energy or CO2.
   percentage change from the baseline.
 - For block C, resource comparisons use the two additional
   timed repeats on the same 20-question sample. The full
-  200-question pass is reported separately. Pilot measurements
-  are not pooled with the official timed repeats.
+  generation-question pass (200 questions, or 100 if the pilot fallback applies)
+  is reported separately. Pilot measurements are not pooled with the official timed repeats.
 - Quality metrics do not change between repeats (deterministic), so they are measured
   once per setup. Setups are compared on the same questions with a paired bootstrap
   (10,000 resamples, seed 42), giving 95% ranges. P-values are adjusted with the Holm method.
@@ -181,6 +182,9 @@ measures of energy or CO2.
 - A run is excluded and repeated if (a) it crashes, (b) it runs out of memory,
   (c) its duration is more than 20% above the median of the same setup's repeats, or
   (d) the laptop was used during the run.
+- The 20% slow-repeat exclusion rule in (c) does not apply to block C because
+  block C has only two timed repeats per setup. Both timed repeats are retained
+  unless another exclusion condition (a), (b) or (d) applies.
 - Rule (c) is applied in one round only per block. What remains is reported as the
   minimum-to-maximum range.
 - Excluded runs stay in the log with status `excluded` and the reason. The log is never
@@ -201,9 +205,12 @@ measures of energy or CO2.
 - Generation pilot: TODO. 20 questions (`data/pilot20.json`) through all 9 generation
   setups, to estimate the time for block C.
 - Computing budget: about 40 hours. Block A used about 8 hours including repeats.
-- Block C uses 200 generation questions per setup, one full
+- Block C uses a planned 200 generation questions per setup, one full
   pass and two additional timed repeats of 20 questions.
   The pilot retains all 9 setups with 20 questions each.
+- The fallback rule was fixed in advance: if the 20-question pilot indicates
+  that a full pass of all 9 setups would take more than 23 hours, the
+  generation sample size is reduced from 200 to 100 questions per setup.
 - If the estimated computing time remains over budget,
   dropping bge-large or reporting retrieval-only energy
   with labelled proxies requires supervisor or team-lead
@@ -225,4 +232,5 @@ other languages, reranking, approximate search indexes.
 | 11 Dec 2026 | Block A: a video call started on the laptop at about 19:30, during the last minutes of session 2. The runs in that window were among the 17 redone, so no disturbed run remains in the data. Rule (d) added to section 10. | The protocol requires that the laptop is not used during runs. Checked by timestamp: no run after 19:15 on 11 Dec has status ok from that session. |
 | 11 Dec 2026 | Version 1.1: dataset checksums and counts, bge-small revision, energy check values, block status, sample files and decisions 8 and 9 filled in; recommendation for short sessions added. | Results of the set-up steps and of block A. |
 | 13 Dec 2026 | Added model revision hashes and licence information in section 4. | To ensure reproducibility and document the models used in blocks B and C. |
-| 13 Dec 2026 | Updated block C to 200 questions per setup, one full pass and two additional timed repeats of 20 questions. Standardised generation prompts, float32 loading, incremental CSV saving, restart support and missing-index preparation. | Team-lead feedback to reduce computing time, improve reproducibility and prevent loss of completed answers. |
+| 13 Dec 2026 | Updated block C to 200 questions per setup, one full pass and two additional timed repeats of 20 questions. Standardised generation prompts, float32 loading, incremental CSV saving, restart support and missing-index preparation. | Generation was estimated to take about 262 seconds per question in 16-bit and about 38 seconds in 32-bit. Therefore, 500 questions × 9 setups × 5 repeats would exceed the available 40-hour computing budget. |
+| 13 Dec 2026 | Version 1.2: added the pre-agreed 23-hour pilot fallback rule and clarified the block C slow-repeat exclusion. | The 20-question pilot determines whether the full pass across all 9 setups can fit within 23 hours. If it cannot, the generation sample is reduced from 200 to 100 questions per setup. Block C has only two timed repeats, so the 20% slow-repeat exclusion rule does not apply. |
