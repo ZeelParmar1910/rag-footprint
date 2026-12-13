@@ -1,0 +1,25 @@
+id,prompt_tokens,output_tokens,seconds,answer,em,f1
+573786b51c4567190057448d,2072,64,271.69849029998295,"According to Newton, gravity effects can be observed differently at larger distances. Specifically, Newton determined that the acceleration of the Moon around the Earth could be ascribed to the same force of gravity if the acceleration due to gravity decreased as an inverse square law. This allowed him to propose that the acceleration due to gravity is proportional to",0.0,0.1090909090909091
+56e1ddfce3433e14004231d8,1644,12,193.49160569999367,"US$1,000,000",1.0,1.0
+56bf48cc3aeaaa14008c95af,2255,2,263.24681550002424,White,1.0,1.0
+5725c337271a42140099d164,2121,3,244.4916309999535,tentilla,1.0,1.0
+5725e44238643c19005ace36,2277,5,263.0977210000274,Surveyor 3,1.0,1.0
+571ccfbadd7acb1400e4c164,2150,7,259.9695234000101,Electrolysis of water,0.0,0.5
+56f827caa6d7ea1400e1743a,2061,9,272.74374980002176,25 May 1521,1.0,1.0
+56e127bccd28a01900c6765f,2247,64,284.11241830000654,"The text mentions three important German military, cultural, and political figures who were descendants of Huguenots:
+
+1. Theodor Fontane - Poet
+2. General Hermann von François - Hero of the First World War Battle of Tannenberg
+3. Luftwaffe General and fighter ace Adolf Galland",0.0,0.0
+572976183f37b31900478431,1859,20,216.6048705999856,An alternate way to make starch is through the linkage of glucose monomers in the chloroplast.,0.0,0.47058823529411764
+56e0f32d231d4119001ac4cb,2202,5,260.5562067999854,An X-ray image,1.0,1.0
+5730005db2c2fd1400568707,2167,64,298.7702175999875,"Islamism, also known as Political Islam (Arabic: إسلام سياسي‎ islām siyāsī), is an Islamic revival movement often characterized by moral conservatism, literalism, and the attempt ""to implement Islamic values in all spheres of life."" Islamism favors the reordering of government and society in",0.0,0.046511627906976744
+57273a465951b619008f86ff,2095,19,262.7300486000022,"The process of constructing a building or infrastructure involves planning, design, financing, and construction.",0.0,0.15384615384615385
+56d71d150d65d2140019836f,2223,35,255.04728469997644,"The information provided does not specify how many volunteers will be dedicated to local charities by the host committee. Therefore, I cannot determine the exact number based on the given context.",0.0,0.0
+56bebde53aeaaa14008c9338,2270,3,265.75060789997224,San Jose,1.0,1.0
+56e10b6ee3433e1400422b25,2255,27,265.28360870003235,"U.S. Patent 1,655,114 was granted for an apparatus for producing continuous currents of electricity.",0.0,0.10526315789473684
+571c91c8dd7acb1400e4c10e,2131,64,304.81882809998933,"Animal life uses oxygen primarily through cellular respiration, a metabolic process essential for producing energy. During cellular respiration, oxygen acts as the final electron acceptor in the electron transport chain, allowing cells to break down glucose and other organic molecules to generate adenosine triphosphate (ATP), the primary energy currency of",0.0,0.12244897959183672
+57265bdfdd62a815002e82a0,2159,36,260.6704183999682,"By 1985, the average American vehicle moved 17.4 miles per gallon, compared to 13.5 in 1970.",0.0,0.125
+57287fec4b864d1900164a3d,2177,6,248.8555562000256,Tibetan Buddhism,0.0,0.6666666666666666
+57308f6b8ab72b1400f9c581,2167,16,247.02183280000463,Early Western texts referencing the East described the people as being irrational and backward.,0.0,0.5
+56bebbbf3aeaaa14008c9317,2215,64,296.0561063999776,"I'm sorry, but there seems to be some confusion in your request. There isn't any specific information about an NFL's vice president of brand and creative available in the given context. The context appears to be describing details related to the Super Bowl 50, such as the game itself, the halftime show, and",0.0,0.0
