@@ -9,73 +9,69 @@ time, tokens, energy and answer quality of a small RAG system. Data: SQuAD v1.1 
 (48 articles, 10,570 questions).
 
 **Read `PROTOCOL.md` first.** It is the agreed method: dataset, hardware, metrics, repeats,
-exclusion rules. A few items in it are still marked TODO.
+exclusion rules. It is at version 1.2.
 
-## Status (11 December 2026, after block A)
+## Status (14 December 2026)
 
 | Part | Owner | Status |
 | --- | --- | --- |
-| Environment, protocol (version 1.1), run log, CodeCarbon check | shared / Amal | Done (protocol TODOs left for blocks B and C) |
-| Data preparation | Zeel | Done |
-| Chunking (12 setups) | Zeel | Done |
-| Index builder and retrieval evaluation | Zeel | Done, works for all 4 embedding models |
-| RQ1 quality pass: hit rates for 12 chunk setups | Zeel | Done |
-| RQ1 timed runs: 12 setups x 10 repeats (block A) | Zeel | Done |
-| RQ1 analysis: summary table, confidence ranges, storage-vs-quality plot | Vighnajit | To do |
-| RQ2: runs for the 4 embedding models | Niraj, Deepika | To do |
-| Answer generation and EM / F1 scoring | Niraj, Deepika | To do (not written yet) |
-| RQ3: top-k runs with generated answers | Vighnajit (on Zeel's laptop) | Waiting for the generation code |
-| RQ3 analysis: tokens and energy vs quality plot, 20 error cases | Vighnajit | To do |
-| Idle baselines, log checks | Amal | To do |
-| Hand-scoring 50 answers | Deepika | To do, after generation |
-| Report, presentation | all | To do |
+| Environment, protocol (version 1.2), run log, CodeCarbon check | shared | Done |
+| Data preparation, chunking, index builder, retrieval evaluation | Zeel | Done |
+| Block A (RQ1): quality pass and 120 timed runs for 12 chunk setups | Zeel | Done |
+| RQ1 analysis: table, 95% ranges, verdicts, storage-vs-quality plot | Vighnajit | Merged. Update open: rerun on the timed data, fix plot label, add error bars, fix table note |
+| Code for block B (embedding models) and block C (generation, scoring) | Deepika | Done, merged |
+| Block B quality pass: hit rates for 4 embedding models | Zeel (runs) | Done |
+| Block B timed runs: 4 models x 10 repeats | Zeel (runs) | To do |
+| RQ2 analysis: table, 95% ranges, verdicts, size-vs-quality plot | Niraj | Merged (resource and generation columns pending). Four small improvements open |
+| Generation pilot 1: 9 setups x 20 questions | Zeel (runs) | Done. Timing fine; answers too long, see below |
+| Stricter answer prompt, "reference inside answer" score, pilot 2 setup | Niraj, reviewed by Deepika | To do |
+| Generation pilot 2, then block C full pass and timed repeats | Zeel (runs) | Waiting for the stricter prompt |
+| RQ3 analysis: tokens, time and energy per question against quality; 20 error cases | Vighnajit | To do, after block C |
+| Review of protocol sections 5 and 10; log checks after each session | Amal | To do |
+| Hand-scoring 50 answers | Deepika | To do, after block C |
+| Report and presentation | all | To do. Final submission 24 January 2027 |
 
-## What each teammate needs to do
+## What each teammate needs to do next
 
-**Niraj and Deepika (embeddings, RQ2)**
-- `src/index.py` and `src/retrieve.py` already support `minilm`, `bge-small`, `bge-base`
-  and `bge-large`. Do not rewrite them.
-- Write the RQ2 run script. The easiest way is to copy `src/run_chunks.py` and loop over
-  the 4 models at the baseline (512 tokens, 10% overlap) instead of over chunk setups.
-  Use block name `B` in the log. Keep the same design as block A: hit rates once per
-  model on all 10,570 questions, and 10 timed repeats that build the index and retrieve
-  for `data/sample1000.json`. The bge-small baseline is already measured in block A.
-- Write `src/generate.py` (Qwen2.5-1.5B-Instruct, greedy, at most 64 new tokens) and
-  `src/scoring.py` (official SQuAD exact match and F1). Zeel's top-k runs need these.
-- Record each model's revision hash and licence in `PROTOCOL.md` section 4. The revision
-  is written to `results/index_info.csv` automatically.
+**Niraj**
+- First: make the answer prompt in `src/generate.py` stricter (only the exact words from
+  the context that answer the question, no sentence). Develop it on about 20 questions
+  that are not in `data/sample500.json`, because we never tune on test questions.
+- Add a third score in `src/scoring.py`: a normalised reference answer appears inside
+  the normalised generated answer.
+- Give pilot 2 its own block name and file names (for example `C-pilot2`), add a
+  change-log row to the protocol, and ask Deepika to review the pull request.
+- Then the four RQ2 analysis improvements: truncated fraction in the table, percentage
+  change from the baseline for resources, limit line in the plot, a Markdown summary.
 
-**Amal (measurement)**
-- `src/measure.py` is the single measurement wrapper. Every measured stage must go
-  through it so all rows in `results/run_log.csv` are comparable.
+**Deepika**
+- Review Niraj's pull request for the prompt change.
+- After block C: hand-score 50 answers (correct / partly correct / wrong, and whether the
+  answer is supported by the retrieved text), together with a second scorer.
+
+**Vighnajit**
+- Finish the RQ1 update: pull main, rerun `python src/analyse_rq1.py` so the time,
+  energy and latency columns fill in, move the hidden "512" label, add error bars, and
+  correct the table note (CPU energy is measured; only RAM energy is an estimate).
+- Note for the write-up: measured CPU energy is much steadier than build time, so the
+  effect of overlap on build cost can be claimed from CPU energy, not from time.
+- Then write `src/analyse_rq3.py` for the k series (1, 3, 4, 5, 10) and the
+  no-retrieval control: prompt tokens, answer time and CPU energy per question against
+  exact match, F1 and "reference inside answer"; read 20 wrong answers at the chosen k.
+
+**Amal**
 - Review `PROTOCOL.md` section 5 (how energy is measured) and section 10 (exclusion rules).
-- Check the log after each session: no zero energy values, slow repeats flagged and redone.
+- After each measuring session: check the new rows in `results/run_log.csv` (no zero
+  energy values, slow repeats flagged and redone, idle row present).
 
-**Vighnajit (analysis for RQ1 and RQ3, top-k runs)**
-- Write `src/analyse_rq1.py`. Inputs: `results/run_log.csv` (rows with block `A` and
-  status `ok`), `results/index_info.csv`, `results/hits/*.csv`,
-  `results/retrieval_latency.csv`. You can do this on your own computer; it only reads
-  result files.
-- Resource numbers: median, minimum and maximum over the 10 repeats per setup, and the
-  percentage change from the baseline (512 tokens, 10% overlap). Keep CPU energy
-  (measured) and RAM energy (estimate) in separate columns.
-- Quality numbers: compare each setup with the baseline on the same questions with a
-  paired bootstrap (10,000 resamples, seed 42) and give 95% ranges; adjust p-values with
-  the Holm method. Verdict per setup: within limits, big loss (more than 2 points below
-  the baseline) or unclear. See `PROTOCOL.md` section 9.
-- Plot: index size (MB) against strict hit rate at 4 chunks for the 12 setups, baseline
-  marked, the 2-point limit as a dashed line. Add the hit rate at the 2,048-token budget
-  as a second plot or column.
-- RQ3: once `generate.py` and `scoring.py` exist, run k = 1, 3, 5, 10 and the
-  no-retrieval control on Zeel's laptop, then analyse tokens, answer time and energy per
-  question against F1, and read 20 wrong answers.
+**Zeel**
+- Runs every measured experiment on the project laptop and pushes the results.
+- Reviews and merges pull requests.
+- Informs the supervisor after pilot 2 about the reduced generation plan.
 
 **Everyone**
-- Read `PROTOCOL.md` and tell the group if you disagree with anything before more
-  measured runs are done.
-- Decide together how many generation questions are possible. The laptop has no GPU, so
-  answer generation is slow. A 20-question pilot must give the timing first
-  (see `PROTOCOL.md` section 11).
+- Work on a branch and open a pull request. Do not push to `main` directly.
+- Analysis scripts only read result files, so write and test them on your own computer.
 
 ## Rules for measured runs
 
@@ -87,6 +83,7 @@ exclusion rules. A few items in it are still marked TODO.
    not deleted.
 4. Keep each measuring session to about one hour, then let the laptop cool down. In
    block A a four-hour session ran 25 to 30% slower than a short one (see below).
+   Measured CPU energy was much less affected than run time.
 5. Indexing cost (`load`, `index`) and query cost (`retrieve`, `generate`) are logged as
    separate stages and are not added together without saying so.
 6. CPU energy is measured (processor counters via Windows EMI). RAM energy is a fixed
@@ -118,7 +115,14 @@ recreate them.
 | `src/measure.py` | `Measure(...)` wrapper: time, CPU and RAM energy, peak memory; appends one row to `results/run_log.csv` | `python src\measure.py` (self-test) |
 | `src/index.py` | Embeds chunks and saves an exact-search index; logs `load` and `index` | `python src\index.py 512 0.1 bge-small` |
 | `src/retrieve.py` | Retrieves the top 16 chunks per question, computes strict and lenient hit rates and retrieved tokens for k = 1, 3, 4, 5, 10 and a 2,048-token budget | `python src\retrieve.py 512 0.1 bge-small` |
-| `src/run_chunks.py` | The RQ1 experiment: quality pass and 10 timed repeats for 12 chunk setups; can be stopped and resumed | `--plan`, `--quality`, `--timed`, `--check`, `--redo` |
+| `src/run_chunks.py` | Block A (RQ1): quality pass and 10 timed repeats for 12 chunk setups; can be stopped and resumed | `--plan`, `--quality`, `--timed`, `--check`, `--redo` |
+| `src/run_embeddings.py` | Block B (RQ2): quality pass and 10 timed repeats for the 4 embedding models; can be stopped and resumed | `--plan`, `--test MODEL`, `--quality`, `--timed`, `--check`, `--redo MODEL REPEAT` |
+| `src/generate.py` | Loads Qwen2.5-1.5B-Instruct as 32-bit and answers one question with or without context; holds the single shared prompt | `python src\generate.py` (one test question) |
+| `src/scoring.py` | Exact match and F1 by the official SQuAD rules | `python src\scoring.py` (self-test) |
+| `src/run_generation.py` | Small generation smoke test, not a measured run | `python src\run_generation.py --n 3 --k 4` |
+| `src/run_generation_official.py` | Block C (RQ2, RQ3): 9 generation setups; saves every answer as it is produced and resumes after a stop | `--plan`, `--pilot`, `--full` |
+| `src/analyse_rq1.py` | RQ1 tables, 95% ranges, verdicts and plot from the result files | `python src\analyse_rq1.py` |
+| `src/analyse_rq2.py` | RQ2 tables, 95% ranges, verdicts and plot from the result files | `python src\analyse_rq2.py` |
 
 ## Result files
 
@@ -129,8 +133,11 @@ recreate them.
 | `results/index_info.csv` | Per index: chunks, dimensions, vector and text size, model size and revision, truncated fraction |
 | `results/hits/*.csv` | One row per question: strict and lenient hit and retrieved tokens for each k |
 | `results/retrieval_latency.csv` | Median and 95th percentile retrieval latency per run |
-| `results/run_log.csv` | One row per measured stage: duration, energy, peak memory, status. Use rows with block `A` and status `ok` for RQ1; `excluded` rows are kept on purpose |
-| `results/done_A.jsonl` | Which timed runs of block A are finished (used to resume) |
+| `results/run_log.csv` | One row per measured stage: duration, energy, peak memory, status. Measured blocks are `A`, `B`, `C` and `C-timed`; set-up, quality and pilot rows have their own block names. Use only rows with status `ok`; `excluded` rows are kept on purpose |
+| `results/done_A.jsonl`, `results/done_B.jsonl` | Which timed runs of blocks A and B are finished (used to resume) |
+| `results/generation/*.csv` | One row per question and setup: answer, reference answers, prompt and generated tokens, answer time, exact match, F1. Files starting with `C-pilot` are pilot 1 |
+| `results/rq1/`, `results/rq2/` | Output of the analysis scripts: summary tables and plots |
+| `pilot_2026-11-15/` | The November pilot, kept as a record only. Not used for results |
 
 ## RQ1 results (block A)
 
@@ -190,9 +197,58 @@ so query time does not depend visibly on chunk size or overlap.
 The timed runs were done in two sessions on 11 December. The second, four-hour session ran
 about 25 to 30% slower than the first with the laptop untouched. Because the run order was
 shuffled, every setup has repeats from both sessions. The effect of chunk size on build
-time is much larger than this variation. Differences between overlap levels are not:
-they should not be claimed from the build times. Details are in the change log of
-`PROTOCOL.md`.
+time is much larger than this variation. Differences between overlap levels are not, so
+they should not be claimed from the build times.
+
+Measured CPU energy is much steadier than time. For the baseline, build time ranged from
+127.0 to 181.5 s but CPU energy only from 0.580 to 0.604 Wh. Median build CPU energy:
+0.534 Wh at 0% overlap, 0.591 Wh at 10% and 0.655 Wh at 20% (512-token chunks), with
+ranges that do not overlap. So the cost of overlap is visible in CPU energy (about 10%
+more per step). Details are in the change log of `PROTOCOL.md`.
+
+## RQ2 results so far (block B, quality pass)
+
+Baseline setup (512-token chunks, 10% overlap), strict hit rate on all 10,570 questions.
+Differences are against bge-small, with 95% ranges from a paired bootstrap. Build time,
+energy, memory and latency follow after the 40 timed runs.
+
+| Model | Dimensions | Model size (MB) | Index size (MB) | Chunk tokens not embedded | Hit rate at 4 | Difference (95% range) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MiniLM-L6 | 384 | 90.9 | 2.98 | 49% | 65.17% | -9.41 (-10.34 to -8.50) | big loss |
+| bge-small (baseline) | 384 | 133.4 | 2.98 | 0.4% | 74.58% | baseline | baseline |
+| bge-base | 768 | 437.9 | 4.11 | 0.4% | 76.31% | +1.73 (+0.98 to +2.50) | within limits |
+| bge-large | 1,024 | 1,340.6 | 4.86 | 0.4% | 81.69% | +7.11 (+6.36 to +7.90) | within limits |
+
+MiniLM reads only the first 256 tokens of each 512-token chunk, so about half of every
+chunk is not embedded. That explains part of its loss and must be stated with its result.
+
+## Generation pilot 1 (block C, 14 December)
+
+9 setups x 20 questions with Qwen2.5-1.5B-Instruct loaded as 32-bit. Pilot numbers are
+for planning only and are not results.
+
+| Setup | Seconds per question | CPU energy per question (Wh) | Exact match | F1 | Reference inside answer |
+| --- | --- | --- | --- | --- | --- |
+| No retrieval | 9.5 | 0.035 | 5% | 0.14 | 20% |
+| bge-small, k = 1 | 16.7 | 0.061 | 10% | 0.25 | 45% |
+| bge-small, k = 3 | 38.4 | 0.126 | 15% | 0.36 | 55% |
+| bge-small, k = 4 (baseline) | 52.6 | 0.169 | 10% | 0.31 | 55% |
+| bge-small, k = 5 | 58.1 | 0.202 | 15% | 0.33 | 60% |
+| bge-small, k = 10 | 121.8 | 0.422 | 5% | 0.23 | 55% |
+| MiniLM, k = 4 | 51.2 | 0.166 | 15% | 0.42 | 65% |
+| bge-base, k = 4 | 50.9 | 0.171 | 15% | 0.35 | 60% |
+| bge-large, k = 4 | 43.8 | 0.164 | 5% | 0.29 | 55% |
+
+What the pilot showed:
+- Timing: one question across all 9 setups takes about 443 s, so 200 questions would
+  take about 24.6 hours. The rule fixed in advance (more than 23 hours means 100
+  questions) would apply.
+- Quality: the model usually finds the answer but writes a full sentence (typically 17
+  tokens against a reference of one to three words), so exact match and F1 are low even
+  when the answer is right. The prompt is being made stricter, on questions outside the
+  test sample, and the pilot will be repeated. The 23-hour rule is applied to pilot 2.
+- With 20 questions these scores are rough. Differences between setups should not be
+  read from this table.
 
 ## Data and licences
 
