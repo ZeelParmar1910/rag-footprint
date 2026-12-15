@@ -51,6 +51,19 @@ def f1_score(prediction, ground_truth):
     )
 
 
+def contains_score(prediction, ground_truth):
+    """Check whether the normalised reference appears in the answer."""
+    normalized_prediction = normalize_answer(prediction)
+    normalized_reference = normalize_answer(ground_truth)
+
+    if not normalized_reference:
+        return 0
+
+    return int(
+        normalized_reference in normalized_prediction
+    )
+
+
 def score_answer(prediction, ground_truths):
     if not ground_truths:
         raise ValueError("Reference answers required")
@@ -65,18 +78,26 @@ def score_answer(prediction, ground_truths):
         for answer in ground_truths
     )
 
-    return {"em": em, "f1": f1}
+    contains = max(
+        contains_score(prediction, answer)
+        for answer in ground_truths
+    )
+
+    return {
+        "em": em,
+        "f1": f1,
+        "contains": contains
+    }
 
 
 if __name__ == "__main__":
-    print(score_answer(
-        "Berlin", ["Berlin"]
-    ))
+    print(score_answer("Berlin", ["Berlin"]))
+
+    print(score_answer("Berlin Germany", ["Berlin"]))
+
+    print(score_answer("London", ["Berlin"]))
 
     print(score_answer(
-        "Berlin Germany", ["Berlin"]
-    ))
-
-    print(score_answer(
-        "London", ["Berlin"]
+        "Newton was the number one pick in the 2011 NFL draft.",
+        ["2011"]
     ))
