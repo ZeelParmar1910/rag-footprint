@@ -94,6 +94,7 @@ def verdict(lo, hi):
 
 def quality_table():
     rng = np.random.default_rng(SEED)
+    rng_bars = np.random.default_rng(SEED + 1)   # separate stream: the paired ranges stay unchanged
     base = load_hits(*BASE)
     rows = []
     for size in SIZES:
@@ -106,6 +107,10 @@ def quality_table():
                 row[f"{m}_pct"] = 100 * hits[m].mean()
                 row[f"lenient_{m.split('_', 1)[1]}_pct"] = 100 * hits["lenient_" + m.split("_", 1)[1]].mean()
                 row[f"{m}_tokens"] = hits["tokens_" + m.split("_", 1)[1]].mean()
+                # 95% bootstrap range of this setup's own hit rate (error bars in the plot)
+                n, hit = len(hits), hits[m].sum()
+                boot = 100 * rng_bars.binomial(n, hit / n, size=N_BOOT) / n
+                row[f"{m}_ci_lo"], row[f"{m}_ci_hi"] = np.percentile(boot, [2.5, 97.5])
                 if (size, ov) == BASE:
                     row.update({f"{m}_diff_pp": 0.0, f"{m}_lo_pp": np.nan,
                                 f"{m}_hi_pp": np.nan, f"{m}_p": np.nan,
@@ -199,7 +204,7 @@ def markdown(s):
             "Hit@4 (%)", "Diff vs base, 95% range (pp)", "Verdict",
             "Hit@budget (%)", "Diff vs base, 95% range (pp)", "Verdict"]
     if has_res:
-        head += ["Build time s, median (min-max)", "Build CPU Wh (measured)",
+        head += ["Build time s, median (min-max)", "Build CPU Wh (measured)", "CPU vs base",
                  "Build RAM Wh (estimate)", "Query latency median (ms)"]
     lines = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
     for _, r in s.iterrows():
@@ -212,6 +217,8 @@ def markdown(s):
                                 r.get("build_duration_s_max")),
                       fmt_range(r.get("build_cpu_wh_median"), r.get("build_cpu_wh_min"),
                                 r.get("build_cpu_wh_max"), 3),
+                      "pending" if pd.isna(r.get("build_cpu_wh_change_pct"))
+                      else f"{r.build_cpu_wh_change_pct:+.0f}%",
                       fmt_range(r.get("build_ram_wh_median"), r.get("build_ram_wh_min"),
                                 r.get("build_ram_wh_max"), 3),
                       "pending" if pd.isna(r.get("latency_median_ms")) else f"{r.latency_median_ms:.1f}"]
@@ -219,8 +226,10 @@ def markdown(s):
     note = ("\nStrict hit, bge-small-en-v1.5, all 10,570 SQuAD v1.1 dev questions. "
             f"Ranges: paired bootstrap, {N_BOOT:,} resamples, seed {SEED}. "
             f"Big loss = more than {LIMIT_PP:.0f} points below the baseline (512 tokens, 10%). "
-            "Index size = vectors + chunk text. Energy values are estimates; "
-            "CPU energy is measured via RAPL, RAM energy is a fixed 10 W estimate.\n")
+            "Index size = vectors + chunk text. Time and energy: median (min-max) over 10 timed "
+            "repeats. CPU energy is measured (processor counters, RAPL via Windows EMI); "
+            "only RAM energy is an estimate (fixed 10 W x run time). Query latency is per question, "
+            "from the 1,000-question timed sample.\n")
     return "\n".join(lines) + "\n" + note
 
 
@@ -239,13 +248,19 @@ def plot(s, path):
         for ov, (color, marker, label) in SERIES.items():
             d = s[np.isclose(s.overlap, ov)].sort_values("index_mb")
             ax.plot(d.index_mb, d[f"{m}_pct"], color=color, lw=2, alpha=0.5, zorder=2)
+            ax.errorbar(d.index_mb, d[f"{m}_pct"],
+                        yerr=[d[f"{m}_pct"] - d[f"{m}_ci_lo"], d[f"{m}_ci_hi"] - d[f"{m}_pct"]],
+                        fmt="none", ecolor=color, elinewidth=1.5, capsize=3, zorder=2.5)
             ax.scatter(d.index_mb, d[f"{m}_pct"], s=60, color=color, marker=marker,
                        edgecolor="white", linewidth=1.5, label=label, zorder=3)
-        # chunk-size labels, once per size, next to the 0% point
+        # chunk-size labels, once per size, next to the 0% point; 512 sits left so the
+        # baseline marker and the other lines never cover it
         for size in SIZES:
             r = s[(s.chunk_size == size) & np.isclose(s.overlap, 0.0)].iloc[0]
+            dx, ha = (-10, "right") if size == 512 else (9, "left")
             ax.annotate(f"{size}", (r.index_mb, r[f"{m}_pct"]), textcoords="offset points",
-                        xytext=(9, -3), ha="left", va="top", fontsize=9, color=INK2)
+                        xytext=(dx, 2 if size == 512 else -3), ha=ha,
+                        va="bottom" if size == 512 else "top", fontsize=9, color=INK2)
         ax.scatter([base.index_mb], [base[f"{m}_pct"]], s=220, facecolor="none",
                    edgecolor=INK, linewidth=1.2, zorder=4, label="baseline (512, 10%)")
         limit = base[f"{m}_pct"] - LIMIT_PP
@@ -263,11 +278,13 @@ def plot(s, path):
             ax.spines[sp].set_color("#bbbbbb")
         ax.tick_params(colors=INK2)
     axes[0].set_ylabel("Strict hit rate (%)", color=INK2)
+    fig.text(0.01, 0.005, "Error bars: 95% bootstrap range of each hit rate (10,000 resamples). "
+             "Index size is exact.", fontsize=8.5, color=INK2)
     axes[0].legend(frameon=False, fontsize=9, loc="lower right", title="Grey numbers: chunk size",
                    title_fontsize=8.5)
     fig.suptitle("RQ1: storage against retrieval quality, 12 chunk setups (bge-small, 10,570 questions)",
                  fontsize=12, color=INK, x=0.01, ha="left")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
