@@ -1,82 +1,69 @@
-# Protocol: The Footprint of RAG Components (Project 8)
-
-**Version 1.2, 13 December 2026.** Version 1.0 was written on 10 December 2026, before any measured run.
+Protocol: The Footprint of RAG Components (Project 8)
+Version 1.4, 17 December 2026. Version 1.0 was written on 10 December 2026, before any measured run.
 
 Team: Zeel Dharmendrakumar Parmar, Vighnajit Kailas, Niraj Patil, Deepika Mudireddy, Amal Siby.
 Supervisor: Iftikhar Ahmed. Module: Sustainable Data.
 
 Every change after version 1.0 is listed in the change log at the end, with date and reason.
 Items marked TODO belong to parts of the project that have not run yet (blocks B and C).
-
-## 1. Research questions
-
+1. Research questions
 - RQ1. How do chunk size and overlap affect storage size, build time and retrieval quality?
 - RQ2. How do embedding model choices affect indexing time, memory use, energy and answer quality?
 - RQ3. How does retrieval depth affect token use, answer time, energy per question and answer quality?
-
-## 2. Dataset
-
+2. Dataset
 - SQuAD v1.1 development set, https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json
 - Licence: CC BY-SA 4.0. Credited in all outputs.
 - File size 4,854,279 bytes. MD5 3e85deb501d4e538b6bc56f786231552.
   SHA-256 95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9.
 - 48 articles, 2,067 paragraphs, 10,570 questions. All answer positions verified
-  (0 mismatches). Details in `results/dataset_info.json`.
+  (0 mismatches). Details in results/dataset_info.json.
 - Paragraphs of the same article are joined into one document, separated by a blank line.
   The joined corpus has 329,916 tokens (bert-base-uncased tokenizer).
 - Retrieval quality uses all 10,570 questions.
 - Fixed question samples, all drawn once with seed 42 and never redrawn:
-  `data/sample1000.json` (timed retrieval repeats), `data/sample500.json` and
-  `data/sample200.json` (answer generation), `data/pilot20.json` (pilot).
+  data/sample1000.json (timed retrieval repeats), data/sample500.json and
+  data/sample200.json (answer generation), data/pilot20.json (pilot).
+- Prompt-development sample: data/dev20.json, 20 questions selected from the SQuAD v1.1
+  development set with seed 20261215, excluding every question ID in data/sample500.json.
+  The fixed evaluation samples are not regenerated or modified.
 - Planned number of generation questions: 200 per setup
-  (`data/sample200.json`), with one full pass per setup. If the
+  (data/sample200.json), with one full pass per setup. If the
   pre-agreed pilot fallback rule in section 11 is triggered, 100
   questions per setup are used instead.
-  Two additional timed repeats per setup use `data/pilot20.json`.
-
-## 3. Hardware and system
-
+  Two additional timed repeats per setup use data/pilot20.json.
+3. Hardware and system
 All measured runs use one personal laptop (Zeel's).
-
-| Item | Value |
-| --- | --- |
-| Processor | 12th Gen Intel Core i5-1235U, 10 cores, 12 threads |
-| Memory | 16 GB (15.69 GB available) |
-| Graphics | Intel Iris Xe, integrated. No dedicated GPU. All models run on the CPU. |
-| Operating system | Windows 11 Home Single Language, version 10.0.26300 |
-| Power | Plugged in for every run. Windows power mode: Best Performance (plugged in and on battery). Screen off and sleep: Never. |
-
+Item	Value
+Processor	12th Gen Intel Core i5-1235U, 10 cores, 12 threads
+Memory	16 GB (15.69 GB available)
+Graphics	Intel Iris Xe, integrated. No dedicated GPU. All models run on the CPU.
+Operating system	Windows 11 Home Single Language, version 10.0.26300
+Power	Plugged in for every run. Windows power mode: Best Performance (plugged in and on battery). Screen off and sleep: Never.
 Conditions for every measuring session: plugged in, on a hard flat surface, other programs
 closed, updates paused and sleep switched off, laptop not used during runs.
 Sessions should be kept short (about one hour) with a cool-down break between them,
 because long sessions on this laptop slow down (see section 10).
-
-## 4. Software
-
-- Python 3.14.3, Git 2.51.2. Exact library versions are in `requirements.txt`.
+4. Software
+- Python 3.14.3, Git 2.51.2. Exact library versions are in requirements.txt.
 - Key versions: torch 2.15.0, sentence-transformers 6.3.0, transformers 5.27.0,
   codecarbon 3.3.3, numpy 2.5.5, pandas 3.1.2.
 - Embedding models: sentence-transformers/all-MiniLM-L6-v2, BAAI/bge-small-en-v1.5,
   BAAI/bge-base-en-v1.5, BAAI/bge-large-en-v1.5.
 - bge-small-en-v1.5: revision 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a, 133.4 MB of
   weights, 384 dimensions, maximum input 512 tokens.
-
-| Model | Revision hash | Licence |
-|---|---|---|
-| MiniLM | `1110a243fdf4706b3f48f1d95db1a4f5529b4d41` | Apache 2.0 |
-| BGE-small | `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` | MIT |
-| BGE-base | `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a` | MIT |
-| BGE-large | `d4aa6901d3a41ba39fb536a557fa166f842b0e09` | MIT |
-| Qwen2.5-1.5B-Instruct | `989aa7980e4cf806f80c7fef2b1adb7bc71aa306` | Apache 2.0 |
-
+Model	Revision hash	Licence
+MiniLM	1110a243fdf4706b3f48f1d95db1a4f5529b4d41	Apache 2.0
+BGE-small	5c38ec7c405ec4b44b94cc5a9bb96e735b38267a	MIT
+BGE-base	a5beb1e3e68b9ab74eb54cfd186867f64f240e1a	MIT
+BGE-large	d4aa6901d3a41ba39fb536a557fa166f842b0e09	MIT
+Qwen2.5-1.5B-Instruct	989aa7980e4cf806f80c7fef2b1adb7bc71aa306	Apache 2.0
 - Language model: Qwen/Qwen2.5-1.5B-Instruct, greedy decoding (no sampling),
   at most 64 new tokens.
-- Random seed: 42 everywhere.
-
-## 5. How energy is measured
-
+- Random seed: 42 for the fixed experiment samples and experiment procedures. The separate
+  prompt-development sample uses seed 20261215.
+5. How energy is measured
 - Tool: CodeCarbon 3.3.3, offline mode, sampling every 1 second, through the single
-  wrapper `src/measure.py`.
+  wrapper src/measure.py.
 - CPU: measured through the Windows Energy Meter Interface (processor RAPL counters).
   This is a reading of the processor package, not of the whole laptop.
 - RAM: not measured. CodeCarbon uses a fixed estimate of 10 W, so RAM energy is
@@ -88,74 +75,65 @@ because long sessions on this laptop slow down (see section 10).
 - Check on 10 December 2026: about 2.8 W CPU package power when idle and about 16.6 W
   under a busy loop, so the reading reacts to work.
 - Idle reference: a 5-minute idle measurement at the start of each timed session, logged
-  as stage `idle`, reported separately and never subtracted silently.
+  as stage idle, reported separately and never subtracted silently.
 - CO2 estimate: kWh x 344 g CO2/kWh (German grid average 2025, Umweltbundesamt,
   preliminary). Sensitivity check with 353 g/kWh (2024). Always labelled an estimate.
-
-## 6. Setups
-
+6. Setups
 Baseline: 512-token chunks, 10% overlap, bge-small-en-v1.5, top 4 chunks, exact search.
 One setting changes at a time; everything else stays at the baseline.
-
-| Block | Setting varied | Values | Quality measured on | Timed repeats | Status |
-| --- | --- | --- | --- | --- | --- |
-| A (RQ1) | Chunk size x overlap | 128, 256, 512, 1,024 tokens x 0%, 10%, 20% (12 setups) | all 10,570 questions, once per setup | 10 per setup; each repeat loads the model, builds the index and retrieves for the 1,000-question sample | Done, 11 Dec 2026 |
-| B (RQ2) | Embedding model | MiniLM-L6, bge-small, bge-base, bge-large | all 10,570 questions, once per model | 10 per model, same design as block A | To do |
-| C (RQ2, RQ3) | Model at k = 4; k for bge-small; no retrieval | 4 models; k = 1, 3, 4, 5, 10; no-retrieval control (9 setups) | 200 questions, once per setup (100 if the pilot fallback applies) | 2 additional timed repeats of 20 questions per setup | To do |
-
+Block	Setting varied	Values	Quality measured on	Timed repeats	Status
+A (RQ1)	Chunk size x overlap	128, 256, 512, 1,024 tokens x 0%, 10%, 20% (12 setups)	all 10,570 questions, once per setup	10 per setup; each repeat loads the model, builds the index and retrieves for the 1,000-question sample	Done, 11 Dec 2026
+B (RQ2)	Embedding model	MiniLM-L6, bge-small, bge-base, bge-large	all 10,570 questions, once per model	10 per model, same design as block A	Timed runs complete; analysis pending
+C (RQ2, RQ3)	Model at k = 4; k for bge-small; no retrieval	4 models; k = 1, 3, 4, 5, 10; no-retrieval control (9 setups)	200 questions, once per setup (100 if the pilot fallback applies)	2 additional timed repeats of 20 questions per setup	Pilot 1 complete; revised-prompt pilot 2 pending; full run pending
 The order of timed runs is shuffled with seed 42. Each run starts in a fresh Python
 process, after a 60-second pause.
-
-## 7. Fixed implementation decisions
-
-1. Tokens for chunking are counted with the `bert-base-uncased` tokenizer. Prompt length
+7. Fixed implementation decisions
+1. Tokens for chunking are counted with the bert-base-uncased tokenizer. Prompt length
    is counted with the Qwen tokenizer.
 2. Overlap in tokens = chunk size x overlap, rounded down. Step = chunk size - overlap.
 3. Embedding models cut off long input: MiniLM after 256 tokens, the bge models after 512.
    All chunk sizes are kept, and the fraction of chunk tokens that is cut off
-   (`truncated_fraction`) is reported for every setup.
+   (truncated_fraction) is reported for every setup.
 4. bge models use the query instruction "Represent this sentence for searching relevant
    passages: " for questions. MiniLM uses none. All embeddings are normalised; similarity
    is the dot product.
 5. The index is a float32 NumPy array on disk plus the chunk texts. Search is exact.
    Index size is reported as vectors and chunk text separately.
 6. The baseline k = 4 is plotted together with k = 1, 3, 5, 10 for RQ3.
-7. The same prompt wording is used for all setups with retrieval; the no-retrieval control
-   uses the same wording without the context.
+7. Retrieval setups use an extractive prompt that restricts answers to the retrieved
+   context. The model returns only a short answer copied from that context, without a
+   sentence, explanation or repetition of the question. If the answer is absent from the
+   retrieved context, it returns "Not stated". The no-retrieval control uses a separate
+   prompt that allows the model to answer from its pretrained knowledge, with a short
+   answer and "I don't know" when it cannot answer.
 8. Retrieval always keeps the 16 best chunks per question; results for smaller k are the
    first k of those.
-9. Cutting the documents into chunks happens before the measured `index` stage. Its time
+9. Cutting the documents into chunks happens before the measured index stage. Its time
    and energy are not part of the index measurements.
-
-## 8. Metrics
-
-| Metric | Unit | Kind | Cost type |
-| --- | --- | --- | --- |
-| CPU energy | Wh | Measured (RAPL via Windows EMI) | Indexing and query, logged separately |
-| RAM energy | Wh | Estimate (10 W x time) | Indexing and query, logged separately |
-| CO2 | g | Estimate | Both |
-| Number of chunks, index size on disk | count, MB | Measured | Indexing |
-| Index build time | s | Measured | Indexing |
-| Peak memory of the process | GB | Measured | Indexing |
-| Model size | MB | Measured | Indexing |
-| Retrieval latency (median, 95th percentile) | ms per question | Measured | Query |
-| Retrieved tokens, prompt tokens | tokens | Measured, proxy for cost | Query |
-| Answer time | s per question | Measured | Query |
-| Hit rate at 4, hit rate at a 2,048-token budget | % | Measured | Quality |
-| Exact match, F1 (official SQuAD rules) | % | Measured | Quality |
-| Manual score of 50 answers | correct / partly / wrong | Human judgement | Quality |
-
+8. Metrics
+Metric	Unit	Kind	Cost type
+CPU energy	Wh	Measured (RAPL via Windows EMI)	Indexing and query, logged separately
+RAM energy	Wh	Estimate (10 W x time)	Indexing and query, logged separately
+CO2	g	Estimate	Both
+Number of chunks, index size on disk	count, MB	Measured	Indexing
+Index build time	s	Measured	Indexing
+Peak memory of the process	GB	Measured	Indexing
+Model size	MB	Measured	Indexing
+Retrieval latency (median, 95th percentile)	ms per question	Measured	Query
+Retrieved tokens, prompt tokens	tokens	Measured, proxy for cost	Query
+Answer time	s per question	Measured	Query
+Hit rate at 4, hit rate at a 2,048-token budget	%	Measured	Quality
+Exact match, F1 (official SQuAD rules)	%	Measured	Quality
+Reference containment (whether all normalised reference tokens appear consecutively as a complete-token sequence in the normalised generated answer)	%	Measured	Quality
+Manual score of 50 answers	correct / partly / wrong	Human judgement	Quality
 Hit definitions:
 - Strict hit (main result): a retrieved chunk comes from the correct article and covers
   the character position of a reference answer.
 - Lenient hit: the normalised answer text appears in a retrieved chunk.
 - Budget k = 2,048 / chunk size: 16, 8, 4, 2 for 128, 256, 512, 1,024 tokens.
-
 Time, tokens, memory, storage and model size are proxies for resource use, not direct
 measures of energy or CO2.
-
-## 9. Repetitions and statistics
-
+9. Repetitions and statistics
 - Resource metrics: median over repeats, with minimum and maximum as the range, and the
   percentage change from the baseline.
 - For block C, resource comparisons use the two additional
@@ -171,14 +149,12 @@ measures of energy or CO2.
 - Settings are never tuned on the test questions.
 - A difference in time or energy is only claimed if it is clearly larger than the
   variation between repeats and sessions (section 10).
-
-## 10. Run log and exclusion rules
-
-- Every measured stage appends one row to `results/run_log.csv` automatically. Stages:
-  `load`, `index` (one-time indexing cost), `retrieve`, `generate` (repeated query cost),
-  `idle`. Indexing and query costs are never added together without saying so.
-- The `block` column separates measured runs (`A`, `B`, `C`) from set-up and quality
-  passes (`setup`, `A-quality`), which are not used for time or energy results.
+10. Run log and exclusion rules
+- Every measured stage appends one row to results/run_log.csv automatically. Stages:
+  load, index (one-time indexing cost), retrieve, generate (repeated query cost),
+  idle. Indexing and query costs are never added together without saying so.
+- The block column separates measured runs (A, B, C) from set-up and quality
+  passes (setup, A-quality), which are not used for time or energy results.
 - A run is excluded and repeated if (a) it crashes, (b) it runs out of memory,
   (c) its duration is more than 20% above the median of the same setup's repeats, or
   (d) the laptop was used during the run.
@@ -187,7 +163,7 @@ measures of energy or CO2.
   unless another exclusion condition (a), (b) or (d) applies.
 - Rule (c) is applied in one round only per block. What remains is reported as the
   minimum-to-maximum range.
-- Excluded runs stay in the log with status `excluded` and the reason. The log is never
+- Excluded runs stay in the log with status excluded and the reason. The log is never
   edited by hand.
 - Known variation: in block A, a four-hour session ran about 25 to 30% slower than an
   earlier session under the same conditions. This is reported as a limitation.
@@ -197,13 +173,17 @@ measures of energy or CO2.
   separately and are not treated as uninterrupted timed runs.
   Missing indexes are prepared separately from generation
   measurements.
-
-## 11. Pilot and fallback
-
+11. Pilot and fallback
 - Retrieval pilot: done. The baseline and the 128-token setup were built and evaluated
   on all questions on 10 December 2026 before block A started.
-- Generation pilot: TODO. 20 questions (`data/pilot20.json`) through all 9 generation
-  setups, to estimate the time for block C.
+- Generation pilot 1: complete. The original 20-question sample (data/pilot20.json)
+  was run through all 9 generation setups. Its results remain under block C-pilot.
+- After pilot 1, the prompt was revised because answers often contained the correct reference
+  inside full sentences, producing low exact-match scores. Prompt development used the
+  separate data/dev20.json sample, which excludes all IDs in data/sample500.json.
+- Revised-prompt pilot 2: pending. It uses the same 20 pilot questions and all 9 setups,
+  but has the separate block name C-pilot2 and separate output files. Pilot 1 logs and
+  result files are not overwritten.
 - Computing budget: about 40 hours. Block A used about 8 hours including repeats.
 - Block C uses a planned 200 generation questions per setup, one full
   pass and two additional timed repeats of 20 questions.
@@ -216,21 +196,18 @@ measures of energy or CO2.
   with labelled proxies requires supervisor or team-lead
   approval. Any further reduction is recorded in the
   change log with its reason.
-
-## 12. Out of scope
-
+12. Out of scope
 Model training, hardware manufacturing, data-centre operation, multi-step questions,
 other languages, reranking, approximate search indexes.
-
-## Change log
-
-| Date | Change | Reason |
-| --- | --- | --- |
-| 10 Dec 2026 | Version 1.0 | First version, before any measured run |
-| 10 Dec 2026 | Block A timed repeats retrieve for a fixed sample of 1,000 questions (seed 42, `data/sample1000.json`). Hit rates are still measured on all 10,570 questions, once per setup. Block B will use the same design. | A full retrieval pass takes about 250 s; 120 full passes would use about 8 h of the 40 h budget on retrieval alone. Quality is deterministic, so one full pass per setup is enough. |
-| 11 Dec 2026 | Block A: the 20% slow-repeat rule was applied in one round only (17 repeats redone). Remaining spread is reported as min-max range. | Timed runs were split over two sessions; the second (15:09 to 19:33) ran about 25 to 30% slower with the laptop untouched. Repeated rounds of exclusion would understate real variation. |
-| 11 Dec 2026 | Block A: a video call started on the laptop at about 19:30, during the last minutes of session 2. The runs in that window were among the 17 redone, so no disturbed run remains in the data. Rule (d) added to section 10. | The protocol requires that the laptop is not used during runs. Checked by timestamp: no run after 19:15 on 11 Dec has status ok from that session. |
-| 11 Dec 2026 | Version 1.1: dataset checksums and counts, bge-small revision, energy check values, block status, sample files and decisions 8 and 9 filled in; recommendation for short sessions added. | Results of the set-up steps and of block A. |
-| 13 Dec 2026 | Added model revision hashes and licence information in section 4. | To ensure reproducibility and document the models used in blocks B and C. |
-| 13 Dec 2026 | Updated block C to 200 questions per setup, one full pass and two additional timed repeats of 20 questions. Standardised generation prompts, float32 loading, incremental CSV saving, restart support and missing-index preparation. | Generation was estimated to take about 262 seconds per question in 16-bit and about 38 seconds in 32-bit. Therefore, 500 questions × 9 setups × 5 repeats would exceed the available 40-hour computing budget. |
-| 13 Dec 2026 | Version 1.2: added the pre-agreed 23-hour pilot fallback rule and clarified the block C slow-repeat exclusion. | The 20-question pilot determines whether the full pass across all 9 setups can fit within 23 hours. If it cannot, the generation sample is reduced from 200 to 100 questions per setup. Block C has only two timed repeats, so the 20% slow-repeat exclusion rule does not apply. |
+Change log
+Date	Change	Reason
+10 Dec 2026	Version 1.0	First version, before any measured run
+10 Dec 2026	Block A timed repeats retrieve for a fixed sample of 1,000 questions (seed 42, data/sample1000.json). Hit rates are still measured on all 10,570 questions, once per setup. Block B will use the same design.	A full retrieval pass takes about 250 s; 120 full passes would use about 8 h of the 40 h budget on retrieval alone. Quality is deterministic, so one full pass per setup is enough.
+11 Dec 2026	Block A: the 20% slow-repeat rule was applied in one round only (17 repeats redone). Remaining spread is reported as min-max range.	Timed runs were split over two sessions; the second (15:09 to 19:33) ran about 25 to 30% slower with the laptop untouched. Repeated rounds of exclusion would understate real variation.
+11 Dec 2026	Block A: a video call started on the laptop at about 19:30, during the last minutes of session 2. The runs in that window were among the 17 redone, so no disturbed run remains in the data. Rule (d) added to section 10.	The protocol requires that the laptop is not used during runs. Checked by timestamp: no run after 19:15 on 11 Dec has status ok from that session.
+11 Dec 2026	Version 1.1: dataset checksums and counts, bge-small revision, energy check values, block status, sample files and decisions 8 and 9 filled in; recommendation for short sessions added.	Results of the set-up steps and of block A.
+13 Dec 2026	Added model revision hashes and licence information in section 4.	To ensure reproducibility and document the models used in blocks B and C.
+13 Dec 2026	Updated block C to 200 questions per setup, one full pass and two additional timed repeats of 20 questions. Standardised generation prompts, float32 loading, incremental CSV saving, restart support and missing-index preparation.	Generation was estimated to take about 262 seconds per question in 16-bit and about 38 seconds in 32-bit. Therefore, 500 questions × 9 setups × 5 repeats would exceed the available 40-hour computing budget.
+13 Dec 2026	Version 1.2: added the pre-agreed 23-hour pilot fallback rule and clarified the block C slow-repeat exclusion.	The 20-question pilot determines whether the full pass across all 9 setups can fit within 23 hours. If it cannot, the generation sample is reduced from 200 to 100 questions per setup. Block C has only two timed repeats, so the 20% slow-repeat exclusion rule does not apply.
+15 Dec 2026	Version 1.3: revised the generation prompt after pilot 1; created the separate 20-question development sample data/dev20.json with seed 20261215, excluding all IDs in data/sample500.json; added the normalised reference-containment score; and introduced the separate C-pilot2 block and output filenames.	Pilot 1 answers often included the correct reference inside full sentences, resulting in low exact-match scores. The prompt was developed on a separate sample to avoid tuning on official test questions. Separate pilot 2 outputs preserve pilot 1 logs and results.
+17 Dec 2026	Version 1.4: changed reference containment to require a consecutive sequence of complete normalised tokens and added regression tests for substring false positives. Clarified that retrieval setups answer only from retrieved context, while the no-retrieval control may use pretrained model knowledge.	Addressed review comments about false-positive containment matches (for example, art matching partial) and clarified the intended no-retrieval behaviour.
