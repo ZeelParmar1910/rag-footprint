@@ -52,16 +52,35 @@ def f1_score(prediction, ground_truth):
 
 
 def contains_score(prediction, ground_truth):
-    """Check whether the normalised reference appears in the answer."""
-    normalized_prediction = normalize_answer(prediction)
-    normalized_reference = normalize_answer(ground_truth)
+    """Check whether reference tokens appear consecutively in the prediction."""
 
-    if not normalized_reference:
+    prediction_tokens = normalize_answer(
+        prediction
+    ).split()
+
+    reference_tokens = normalize_answer(
+        ground_truth
+    ).split()
+
+    if not reference_tokens:
         return 0
 
-    return int(
-        normalized_reference in normalized_prediction
-    )
+    reference_length = len(reference_tokens)
+
+    if reference_length > len(prediction_tokens):
+        return 0
+
+    for start in range(
+        len(prediction_tokens) - reference_length + 1
+    ):
+        if (
+            prediction_tokens[
+                start:start + reference_length
+            ] == reference_tokens
+        ):
+            return 1
+
+    return 0
 
 
 def score_answer(prediction, ground_truths):
@@ -91,13 +110,21 @@ def score_answer(prediction, ground_truths):
 
 
 if __name__ == "__main__":
+    # Existing scoring examples
     print(score_answer("Berlin", ["Berlin"]))
-
     print(score_answer("Berlin Germany", ["Berlin"]))
-
     print(score_answer("London", ["Berlin"]))
 
     print(score_answer(
         "Newton was the number one pick in the 2011 NFL draft.",
         ["2011"]
     ))
+
+    # Regression tests for complete-token matching
+    assert contains_score("partial", "art") == 0
+    assert contains_score("art museum", "art") == 1
+    assert contains_score("2011 NFL draft", "2011") == 1
+    assert contains_score("New York City", "New York") == 1
+    assert contains_score("London", "Berlin") == 0
+
+    print("\nAll containment tests passed.")

@@ -1,5 +1,5 @@
 Protocol: The Footprint of RAG Components (Project 8)
-Version 1.3, 15 December 2026. Version 1.0 was written on 10 December 2026, before any measured run.
+Version 1.4, 17 December 2026. Version 1.0 was written on 10 December 2026, before any measured run.
 
 Team: Zeel Dharmendrakumar Parmar, Vighnajit Kailas, Niraj Patil, Deepika Mudireddy, Amal Siby.
 Supervisor: Iftikhar Ahmed. Module: Sustainable Data.
@@ -100,10 +100,12 @@ process, after a 60-second pause.
 5. The index is a float32 NumPy array on disk plus the chunk texts. Search is exact.
    Index size is reported as vectors and chunk text separately.
 6. The baseline k = 4 is plotted together with k = 1, 3, 5, 10 for RQ3.
-7. The same strict extractive prompt wording is used for all setups. It instructs the model
-   to return only a short answer copied from the supplied context, without a sentence,
-   explanation or repetition of the question. The no-retrieval control uses the same prompt
-   without retrieved context.
+7. Retrieval setups use an extractive prompt that restricts answers to the retrieved
+   context. The model returns only a short answer copied from that context, without a
+   sentence, explanation or repetition of the question. If the answer is absent from the
+   retrieved context, it returns "Not stated". The no-retrieval control uses a separate
+   prompt that allows the model to answer from its pretrained knowledge, with a short
+   answer and "I don't know" when it cannot answer.
 8. Retrieval always keeps the 16 best chunks per question; results for smaller k are the
    first k of those.
 9. Cutting the documents into chunks happens before the measured index stage. Its time
@@ -122,7 +124,7 @@ Retrieved tokens, prompt tokens	tokens	Measured, proxy for cost	Query
 Answer time	s per question	Measured	Query
 Hit rate at 4, hit rate at a 2,048-token budget	%	Measured	Quality
 Exact match, F1 (official SQuAD rules)	%	Measured	Quality
-Reference containment (whether a normalised reference answer appears inside the normalised generated answer)	%	Measured	Quality
+Reference containment (whether all normalised reference tokens appear consecutively as a complete-token sequence in the normalised generated answer)	%	Measured	Quality
 Manual score of 50 answers	correct / partly / wrong	Human judgement	Quality
 Hit definitions:
 - Strict hit (main result): a retrieved chunk comes from the correct article and covers
@@ -208,3 +210,4 @@ Date	Change	Reason
 13 Dec 2026	Updated block C to 200 questions per setup, one full pass and two additional timed repeats of 20 questions. Standardised generation prompts, float32 loading, incremental CSV saving, restart support and missing-index preparation.	Generation was estimated to take about 262 seconds per question in 16-bit and about 38 seconds in 32-bit. Therefore, 500 questions × 9 setups × 5 repeats would exceed the available 40-hour computing budget.
 13 Dec 2026	Version 1.2: added the pre-agreed 23-hour pilot fallback rule and clarified the block C slow-repeat exclusion.	The 20-question pilot determines whether the full pass across all 9 setups can fit within 23 hours. If it cannot, the generation sample is reduced from 200 to 100 questions per setup. Block C has only two timed repeats, so the 20% slow-repeat exclusion rule does not apply.
 15 Dec 2026	Version 1.3: revised the generation prompt after pilot 1; created the separate 20-question development sample data/dev20.json with seed 20261215, excluding all IDs in data/sample500.json; added the normalised reference-containment score; and introduced the separate C-pilot2 block and output filenames.	Pilot 1 answers often included the correct reference inside full sentences, resulting in low exact-match scores. The prompt was developed on a separate sample to avoid tuning on official test questions. Separate pilot 2 outputs preserve pilot 1 logs and results.
+17 Dec 2026	Version 1.4: changed reference containment to require a consecutive sequence of complete normalised tokens and added regression tests for substring false positives. Clarified that retrieval setups answer only from retrieved context, while the no-retrieval control may use pretrained model knowledge.	Addressed review comments about false-positive containment matches (for example, art matching partial) and clarified the intended no-retrieval behaviour.

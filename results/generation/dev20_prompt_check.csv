@@ -3,7 +3,7 @@ qid,question,reference_answers,generated_answer,em,f1,contains
 56e7721500c9c71400d77141,What part of the Teaching Council Act requires registration?,Section 30 | Section 30 | Section 30,Section 30,1,1.0,1
 572885c44b864d1900164a7b,What modern city did Khanbaliq become?,Beijing | Beijing | Beijing,Beijing,1,1.0,1
 57265d86f1498d1400e8dd50,Beroida are known by what other name?,Nuda | Nuda | Nuda,Nuda,1,1.0,1
-57296d1b1d0469140077940d,What is evidence chloroplasts descended from endosymbiotic cyanobacteria?,a double membrane | surrounded by a double membrane | surrounded by a double membrane,host's cell membrane infolding to form a vesicle to surround the ancestral cyanobacterium,0,0.15384615384615385,0
+57296d1b1d0469140077940d,What is evidence chloroplasts descended from endosymbiotic cyanobacteria?,a double membrane | surrounded by a double membrane | surrounded by a double membrane,The outer chloroplast membrane is often cited as evidence that chloroplasts are the descendants of endosymbiotic cyanobacteria.,0,0.11764705882352941,0
 572978f91d046914007794d3,What is the name of the Egyptian papyrus that suggests that they may have had knowledge of prime numbers?,the Rhind papyrus | Rhind | Rhind | Egyptian fraction | Rhind papyrus,Rhind papyrus,1,1.0,1
 57270541dd62a815002e97ca,Where were the Devonshire Hunting Tapestries made?,the Netherlands | Netherlands | the Netherlands,Netherlands,1,1.0,1
 572f5703a23a5019007fc574,How long is the section of the Rhine near Chur?,"86 km long, | 86 km | 86 km long | 86 km | 86 km",86 km,1,1.0,1
