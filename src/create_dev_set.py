@@ -8,7 +8,7 @@ SEED = 20261215
 DEV_SIZE = 20
 
 DATA = Path("data")
-SOURCE = DATA / "squad-dev-v1.1.json"
+SOURCE = DATA / "dev-v1.1.json"
 TEST_SAMPLE = DATA / "sample500.json"
 OUTPUT = DATA / "dev20.json"
 

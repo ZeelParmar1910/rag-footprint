@@ -39,17 +39,17 @@ def build_prompt(question, context=None):
 
             "EXAMPLES:\n\n"
 
-            "Context: Newton was the number one pick in the 2011 NFL draft.\n"
-            "Question: Who was the number one pick?\n"
-            "Answer: Newton\n\n"
+            "Context: LumaTech opened its first office in Riverton in 2018.\n"
+            "Question: Where did LumaTech open its first office?\n"
+            "Answer: Riverton\n\n"
 
-            "Context: Newton was the number one pick in the 2011 NFL draft.\n"
-            "Question: In which year was Newton drafted?\n"
-            "Answer: 2011\n\n"
+            "Context: The Bluebird Festival began on 14 June 2022.\n"
+            "Question: When did the Bluebird Festival begin?\n"
+            "Answer: 14 June 2022\n\n"
 
-            "Context: Berlin is the capital of Germany.\n"
-            "Question: What is the capital of Germany?\n"
-            "Answer: Berlin\n\n"
+            "Context: Ardent Motors designed the Falcon vehicle.\n"
+            "Question: Which company designed the Falcon vehicle?\n"
+            "Answer: Ardent Motors\n\n"
 
             "Context:\n" + context + "\n"
             "Question: " + question + "\n"
