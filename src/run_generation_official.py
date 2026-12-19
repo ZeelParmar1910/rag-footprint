@@ -19,7 +19,7 @@ SETUPS = (
 )
 
 PILOT = 'data/pilot20.json'
-FULL = 'data/sample200.json'
+FULL = 'data/sample100.json'
 
 FIELDS = [
     'qid', 'question', 'references', 'answer',
@@ -30,7 +30,7 @@ FIELDS = [
 
 def sample_ids(sample):
     ids = json.loads(pathlib.Path(sample).read_text(encoding='utf-8'))
-    expected = {PILOT: 20, FULL: 200}.get(sample)
+    expected = {PILOT: 20, FULL: 100}.get(sample)
 
     if not ids or len(ids) != len(set(ids)) or (expected and len(ids) != expected):
         raise ValueError('Invalid sample IDs or sample size')
@@ -298,7 +298,7 @@ if __name__ == '__main__':
     if a.plan:
         print('Pilot 1: 9 setups x 20 questions = 180 answers')
         print('Pilot 2: 9 setups x 20 questions = 180 answers')
-        print('Full: 9 setups x 200 questions = 1800 answers')
+        print('Full: 9 setups x 100 questions = 900 answers')
         print('Extra timed: 9 setups x 2 repeats x 20 questions = 360 answers')
         print('Full driver: 27 jobs; each pilot: 9 jobs')
 
@@ -313,7 +313,7 @@ if __name__ == '__main__':
 
     elif a.full:
         if a.sample not in (None, FULL):
-            p.error('--full uses sample200.json')
+            p.error('--full uses sample100.json')
 
         drive()
 
