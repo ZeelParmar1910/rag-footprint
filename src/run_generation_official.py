@@ -19,7 +19,8 @@ SETUPS = (
 )
 
 PILOT = 'data/pilot20.json'
-FULL = 'data/sample200.json'
+FULL_100 = 'data/sample100.json'
+FULL_200 = 'data/sample200.json'
 
 FIELDS = [
     'qid', 'question', 'references', 'answer',
@@ -30,7 +31,12 @@ FIELDS = [
 
 def sample_ids(sample):
     ids = json.loads(pathlib.Path(sample).read_text(encoding='utf-8'))
-    expected = {PILOT: 20, FULL: 200}.get(sample)
+
+    expected = {
+        PILOT: 20,
+        FULL_100: 100,
+        FULL_200: 200
+    }.get(sample)
 
     if not ids or len(ids) != len(set(ids)) or (expected and len(ids) != expected):
         raise ValueError('Invalid sample IDs or sample size')
@@ -210,7 +216,7 @@ def run(model_key, k, sample, repeat, block):
     )
 
 
-def jobs(pilot=False, pilot2=False):
+def jobs(pilot=False, pilot2=False, full_count=200, timed_repeats=2):
     if pilot and pilot2:
         raise ValueError('Choose either pilot or pilot2, not both')
 
@@ -227,12 +233,14 @@ def jobs(pilot=False, pilot2=False):
         ]
 
     else:
+        full_sample = FULL_100 if full_count == 100 else FULL_200
+
         result = (
-            [(m, k, 0, 'C', FULL) for m, k in SETUPS]
+            [(m, k, 0, 'C', full_sample) for m, k in SETUPS]
             + [
                 (m, k, r, 'C-timed', PILOT)
                 for m, k in SETUPS
-                for r in (1, 2)
+                for r in range(1, timed_repeats + 1)
             ]
         )
 
@@ -240,12 +248,14 @@ def jobs(pilot=False, pilot2=False):
     return result
 
 
-def drive(pilot=False, pilot2=False):
+def drive(pilot=False, pilot2=False, full_count=200, timed_repeats=2):
     from measure import Measure
 
     todo = []
 
-    for m, k, r, block, sample in jobs(pilot, pilot2):
+    for m, k, r, block, sample in jobs(
+        pilot, pilot2, full_count, timed_repeats
+    ):
         keep = sample_ids(sample)
 
         if len(read_rows(output_path(m, k, r, block), keep)) != len(keep):
@@ -285,22 +295,27 @@ if __name__ == '__main__':
     mode.add_argument('--plan', action='store_true')
     mode.add_argument('--pilot', action='store_true')
     mode.add_argument('--pilot2', action='store_true')
-    mode.add_argument('--full', action='store_true')
+    mode.add_argument('--full', type=int, choices=(100, 200))
     mode.add_argument('--model', choices=sorted({m for m, k in SETUPS}))
 
     p.add_argument('--k', type=int, default=4)
-    p.add_argument('--sample', choices=[PILOT, FULL])
+    p.add_argument('--sample', choices=[PILOT, FULL_100, FULL_200])
     p.add_argument('--repeat', type=int, default=0)
     p.add_argument('--block', default='test')
+    p.add_argument('--timed-repeats', type=int, choices=range(1, 5), default=2)
 
     a = p.parse_args()
 
     if a.plan:
         print('Pilot 1: 9 setups x 20 questions = 180 answers')
         print('Pilot 2: 9 setups x 20 questions = 180 answers')
-        print('Full: 9 setups x 200 questions = 1800 answers')
-        print('Extra timed: 9 setups x 2 repeats x 20 questions = 360 answers')
-        print('Full driver: 27 jobs; each pilot: 9 jobs')
+        print('Full 100: 9 setups x 100 questions = 900 answers')
+        print('Full 200: 9 setups x 200 questions = 1800 answers')
+        print(
+            f'Extra timed: 9 setups x {a.timed_repeats} repeats '
+            f'x 20 questions = {9 * a.timed_repeats * 20} answers'
+        )
+        print('Full driver: 9 full jobs plus timed repeat jobs; each pilot: 9 jobs')
 
         for m, k in SETUPS:
             print(f'{m}: k={k}')
@@ -311,11 +326,14 @@ if __name__ == '__main__':
     elif a.pilot2:
         drive(pilot2=True)
 
-    elif a.full:
-        if a.sample not in (None, FULL):
-            p.error('--full uses sample200.json')
+    elif a.full is not None:
+        if a.sample is not None:
+            p.error('--full selects its own sample; do not use --sample')
 
-        drive()
+        drive(
+            full_count=a.full,
+            timed_repeats=a.timed_repeats
+        )
 
     elif (a.model, a.k) in SETUPS:
         run(
