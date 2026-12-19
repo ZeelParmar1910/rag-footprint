@@ -23,7 +23,7 @@ Items marked TODO belong to parts of the project that have not run yet (blocks B
 - 48 articles, 2,067 paragraphs, 10,570 questions. All answer positions verified (0 mismatches). Details in `results/dataset_info.json`.
 - Paragraphs of the same article are joined into one document, separated by a blank line. The joined corpus has 329,916 tokens (`bert-base-uncased` tokenizer).
 - Retrieval quality uses all 10,570 questions.
-- Fixed question samples, all drawn once with seed 42 and never redrawn: `data/sample1000.json` (timed retrieval repeats), `data/sample500.json` and `data/sample200.json` (answer generation), `data/pilot20.json` (pilot).
+- Fixed question samples, all drawn once with seed 42 and never redrawn: `data/sample1000.json` (timed retrieval repeats), `data/sample500.json`, `data/sample200.json` and `data/sample100.json` (answer generation), `data/pilot20.json` (pilot).
 - Prompt-development sample: `data/dev20.json`, 20 questions selected from the SQuAD v1.1 development set with seed `20261215`, excluding every question ID in `data/sample500.json`. The fixed evaluation samples are not regenerated or modified.
 - The development check uses the single gold paragraph as context for each question. It therefore tests answer format, not retrieval difficulty.
 - Planned number of generation questions: 200 per setup (`data/sample200.json`), with one full pass per setup. If the pre-agreed pilot fallback rule in section 11 is triggered, 100 questions per setup are used instead. Two additional timed repeats per setup use `data/pilot20.json`.
