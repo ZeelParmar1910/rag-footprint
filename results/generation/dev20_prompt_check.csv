@@ -1,0 +1,21 @@
+qid,question,reference_answers,generated_answer,em,f1,contains
+5726a8d4dd62a815002e8c38,What year did Börte's give birth to Jochi?,1185 | 1185 | (1185,1185,1,1.0,1
+56e7721500c9c71400d77141,What part of the Teaching Council Act requires registration?,Section 30 | Section 30 | Section 30,Section 30,1,1.0,1
+572885c44b864d1900164a7b,What modern city did Khanbaliq become?,Beijing | Beijing | Beijing,Beijing,1,1.0,1
+57265d86f1498d1400e8dd50,Beroida are known by what other name?,Nuda | Nuda | Nuda,Nuda,1,1.0,1
+57296d1b1d0469140077940d,What is evidence chloroplasts descended from endosymbiotic cyanobacteria?,a double membrane | surrounded by a double membrane | surrounded by a double membrane,Not stated,0,0.0,0
+572978f91d046914007794d3,What is the name of the Egyptian papyrus that suggests that they may have had knowledge of prime numbers?,the Rhind papyrus | Rhind | Rhind | Egyptian fraction | Rhind papyrus,Rhind papyrus,1,1.0,1
+57270541dd62a815002e97ca,Where were the Devonshire Hunting Tapestries made?,the Netherlands | Netherlands | the Netherlands,Netherlands,1,1.0,1
+572f5703a23a5019007fc574,How long is the section of the Rhine near Chur?,"86 km long, | 86 km | 86 km long | 86 km | 86 km",86 km,1,1.0,1
+56f845dba6d7ea1400e1751a,When did Luther start preaching Prophetic faith?,1521 | 1521 | 1521,1521,1,1.0,1
+5725dc1638643c19005ace02,When did the very first plugs-out test occur?,"January 27, 1967 | 1967 | January 27, 1967 | January 27, 1967 | January 27, 1967","January 27, 1967",1,1.0,1
+56de3ebc4396321400ee26e6,When did the Siege of Antioch take place?,1097 | 1097 | 1097,1097,1,1.0,1
+572fad30a23a5019007fc871,When was the final legislative proposals for a Scottish Assembly passed?,1978 | 1978 | 1978,1978,1,1.0,1
+5729feaf6aef05140015518c,What percentage of the land cleared in the Amazon is used for growing livestock?,91% | 91 | 91%,91%,1,1.0,1
+56e11afbcd28a01900c675c7,What did Tesla tell Brisbane he didn't believe in?,telepathy | telepathy | telepathy,telepathy,1,1.0,1
+572fec30947a6a140053cdf4,The bend on the Rhine goes from the West to what direction?,North | North | North,North,1,1.0,1
+57263dcd89a1e219009ac5a3,What was a first for this network ,"to make the hosts responsible for reliable delivery of data, rather than the network itself | the first network to make the hosts responsible for reliable delivery of data | hosts responsible for reliable delivery of data",making the hosts responsible for reliable delivery of data,0,0.9333333333333333,1
+56d9cb47dc89441400fdb832,What was the time on the clock when Carolina got the ball to their 24-yard line in the fourth quarter?,4:51 | 4:51 | 4:51,4:51,1,1.0,1
+5726bc1add62a815002e8ea8,What language did the Court of Justice accept to be required to teach in a Dublin college in Groner v Minister for Education?,Gaelic | Gaelic | Gaelic,Gaelic,1,1.0,1
+572fbfa504bcaa1900d76c73,Which month is the first in the year Parliament takes a two week vacation?,April | April | April,April,1,1.0,1
+56e7477700c9c71400d76f26,What can a teacher use to help students learn?,lesson plan | lesson plan | lesson plan,A lesson plan,1,1.0,1
