@@ -1,6 +1,6 @@
 # Protocol: The Footprint of RAG Components (Project 8)
 
-**Version 1.5, 19 December 2026.** Version 1.0 was written on 10 December 2026, before any measured run.
+**Version 1.6, 19 December 2026.** Version 1.0 was written on 10 December 2026, before any measured run.
 
 Team: Zeel Dharmendrakumar Parmar, Vighnajit Kailas, Niraj Patil, Deepika Mudireddy, Amal Siby.  
 Supervisor: Iftikhar Ahmed. Module: Sustainable Data.
@@ -26,7 +26,7 @@ Items marked TODO belong to parts of the project that have not run yet (blocks B
 - Fixed question samples, all drawn once with seed 42 and never redrawn: `data/sample1000.json` (timed retrieval repeats), `data/sample500.json`, `data/sample200.json` and `data/sample100.json` (answer generation), `data/pilot20.json` (pilot).
 - Prompt-development sample: `data/dev20.json`, 20 questions selected from the SQuAD v1.1 development set with seed `20261215`, excluding every question ID in `data/sample500.json`. The fixed evaluation samples are not regenerated or modified.
 - The development check uses the single gold paragraph as context for each question. It therefore tests answer format, not retrieval difficulty.
-- Planned number of generation questions: 200 per setup (`data/sample200.json`), with one full pass per setup. If the pre-agreed pilot fallback rule in section 11 is triggered, 100 questions per setup are used instead. Two additional timed repeats per setup use `data/pilot20.json`.
+- Block C runs in three stages, in order, as far as time allows. Stage 1 uses the first 100 questions (`data/sample100.json`) and 2 timed repeats of 20 questions per setup. Stage 2 adds the second 100 questions, extending the pass to 200 (`data/sample200.json`, in the same sample order). Stage 3 adds 2 more timed repeats, giving 5 energy measurements per setup in total: the full pass and 4 timed repeats.
 
 ## 3. Hardware and system
 
@@ -80,7 +80,7 @@ Baseline: 512-token chunks, 10% overlap, bge-small-en-v1.5, top 4 chunks, exact 
 | --- | --- | --- | --- | --- | --- |
 | A (RQ1) | Chunk size x overlap | 128, 256, 512, 1,024 tokens x 0%, 10%, 20% (12 setups) | all 10,570 questions, once per setup | 10 per setup; each repeat loads the model, builds the index and retrieves for the 1,000-question sample | Done, 11 Dec 2026 |
 | B (RQ2) | Embedding model | MiniLM-L6, bge-small, bge-base, bge-large | all 10,570 questions, once per model | 10 per model, same design as block A | Timed runs complete; analysis pending |
-| C (RQ2, RQ3) | Model at k = 4; k for bge-small; no retrieval | 4 models; k = 1, 3, 4, 5, 10; no-retrieval control (9 setups) | 200 questions, once per setup (100 if the pilot fallback applies) | 2 additional timed repeats of 20 questions per setup | Pilot 1 complete; revised-prompt pilot 2 pending; full run pending |
+| C (RQ2, RQ3) | Model at k = 4; k for bge-small; no retrieval | 4 models; k = 1, 3, 4, 5, 10; no-retrieval control (9 setups) | Stage 1: 100 questions; Stage 2: extend to 200 questions | Stage 1: 2 timed repeats; Stage 3: 2 more timed repeats (4 total) | Pilot 1 and pilot 2 complete; staged full run pending |
 
 The order of timed runs is shuffled with seed 42. Each run starts in a fresh Python process, after a 60-second pause.
 
@@ -126,7 +126,7 @@ Time, tokens, memory, storage and model size are proxies for resource use, not d
 ## 9. Repetitions and statistics
 
 - Resource metrics: median over repeats, with minimum and maximum as the range, and the percentage change from the baseline.
-- For block C, resource comparisons use the two additional timed repeats on the same 20-question sample. The full generation-question pass (200 questions, or 100 if the pilot fallback applies) is reported separately. Pilot measurements are not pooled with the official timed repeats.
+- For block C, resource comparisons use timed repeats on the same 20-question sample. Stage 1 includes 2 timed repeats; Stage 3 adds 2 more, giving 4 timed repeats per setup. The full generation-question pass is extended from 100 questions in Stage 1 to 200 questions in Stage 2. The full pass and the 4 timed repeats give 5 energy measurements per setup. Pilot measurements are not pooled with the official timed repeats.
 - Quality metrics do not change between repeats (deterministic), so they are measured once per setup. Setups are compared on the same questions with a paired bootstrap (10,000 resamples, seed 42), giving 95% ranges. P-values are adjusted with the Holm method.
 - Quality limit fixed in advance: a "big loss" is a hit rate more than 2 percentage points below the baseline, or F1 more than 3 points below the baseline. If the 95% range crosses the limit, the verdict is "unclear".
 - Settings are never tuned on the test questions.
@@ -148,10 +148,15 @@ Time, tokens, memory, storage and model size are proxies for resource use, not d
 - Retrieval pilot: done. The baseline and the 128-token setup were built and evaluated on all questions on 10 December 2026 before block A started.
 - Generation pilot 1: complete. The original 20-question sample (`data/pilot20.json`) was run through all 9 generation setups. Its results remain under block `C-pilot`.
 - After pilot 1, the prompt was revised because answers often contained the correct reference inside full sentences, producing low exact-match scores. Prompt development used the separate `data/dev20.json` sample, which excludes all IDs in `data/sample500.json`. The development check uses each question's single gold paragraph as context, so it tests answer format rather than retrieval difficulty.
-- Revised-prompt pilot 2: pending. It uses the same 20 pilot questions and all 9 setups, but has the separate block name `C-pilot2` and separate output files. Pilot 1 logs and result files are not overwritten.
+- Revised-prompt pilot 2: complete. It used the same 20 pilot questions and all 9 setups, with the separate block name `C-pilot2` and separate output files. Pilot 1 logs and result files were not overwritten.
 - Computing budget: about 40 hours. Block A used about 8 hours including repeats.
-- Block C uses a planned 200 generation questions per setup, one full pass and two additional timed repeats of 20 questions. The pilot retains all 9 setups with 20 questions each.
-- The fallback rule was fixed in advance: if the 20-question pilot indicates that a full pass of all 9 setups would take more than 23 hours, the generation sample size is reduced from 200 to 100 questions per setup.
+- Pilot 2 took 447 seconds per question across all 9 setups: 12.4 hours for 100 questions and 24.8 hours for 200 questions. The 200-question estimate exceeds the pre-agreed 23-hour limit.
+- Block C therefore runs in three stages, in this order, as far as time allows:
+  - Stage 1: 100 questions (`data/sample100.json`) and 2 timed repeats of 20 questions per setup.
+  - Stage 2: the second 100 questions, extending the full pass to 200 (`data/sample200.json`, in the same sample order).
+  - Stage 3: 2 more timed repeats, giving 5 energy measurements per setup in total: the full pass and 4 timed repeats.
+- Whatever is complete on 26 December 2026 is analysed. The decision to proceed between stages depends on available time only, not on experiment results.
+
 - If the estimated computing time remains over budget, dropping bge-large or reporting retrieval-only energy with labelled proxies requires supervisor or team-lead approval. Any further reduction is recorded in the change log with its reason.
 
 ## 12. Out of scope
@@ -173,3 +178,4 @@ Model training, hardware manufacturing, data-centre operation, multi-step questi
 | 15 Dec 2026 | Version 1.3: revised the generation prompt after pilot 1; created the separate 20-question development sample `data/dev20.json` with seed `20261215`, excluding all IDs in `data/sample500.json`; added the normalised reference-containment score; and introduced the separate `C-pilot2` block and output filenames. | Pilot 1 answers often included the correct reference inside full sentences, resulting in low exact-match scores. The prompt was developed on a separate sample to avoid tuning on official test questions. Separate pilot 2 outputs preserve pilot 1 logs and results. |
 | 17 Dec 2026 | Version 1.4: changed reference containment to require a consecutive sequence of complete normalised tokens and added regression tests for substring false positives. Clarified that retrieval setups answer only from retrieved context, while the no-retrieval control may use pretrained model knowledge. | Addressed review comments about false-positive containment matches (for example, `art` matching `partial`) and clarified the intended no-retrieval behaviour. |
 | 19 Dec 2026 | Version 1.5: replaced the prompt examples with invented examples unrelated to the SQuAD evaluation questions; regenerated `results/generation/dev20_prompt_check.csv` using the final prompt; clarified the role of the single-gold-paragraph development check. | Avoid using an official pilot/test question in prompt examples and ensure the development check is described as evaluating answer format rather than retrieval difficulty. |
+| 19 Dec 2026 | Version 1.6: recorded the three-stage block C plan following pilot 2: Stage 1 runs 100 questions and 2 timed repeats; Stage 2 extends the pass to 200 questions; Stage 3 adds 2 timed repeats, for 5 energy measurements per setup. | Pilot 2 took 447 s per question across 9 setups: 12.4 h for 100 questions and 24.8 h for 200, exceeding the 23-hour limit. Work proceeds in stages as far as time allows; whatever is complete on 26 Dec 2026 is analysed, with decisions based on time only, not results. |
