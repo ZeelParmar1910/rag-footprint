@@ -176,6 +176,6 @@ Calculated as `cpu_energy_kwh times 3,600,000 / duration_s` (W). Setup/self-test
 
 ## Notes
 
-- Current log row count: **900**. The task message referred to 796 rows; this checked-in file contains 900 rows.
+- Current log row count: **900**.
 - Block C generation-job expectations are 9 in `C`, 9 in `C-resume`, and 36 in `C-timed`, corresponding to 9 setups and four timed repeats.
 - Session detection uses the latest preceding idle row in timestamp order. Review session boundaries if the logging process uses a different session convention.

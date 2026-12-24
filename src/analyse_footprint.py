@@ -280,34 +280,86 @@ def main():
         index=False, float_format="%.8f"
     )
 
+    
     # 7. Cumulative energy plot: one index build at question zero,
     # followed by the median per-question CPU + estimated RAM slope.
     plot_scenarios = [
-         ("bge-small", 4, "bge-small k=4"),
-         ("bge-large", 4, "bge-large k=4"),
-         ("bge-small", 10, "bge-small k=10"),
+        ("bge-small", 4, "bge-small k=4"),
+        ("bge-large", 4, "bge-large k=4"),
+        ("bge-small", 10, "bge-small k=10"),
     ]
-    fig, ax = plt.subplots(figsize=(9, 6))
-    x_values = [0, 100, 1_000, 10_000]
+
+    fig, (ax_full, ax_zoom) = plt.subplots(
+        1, 2, figsize=(14, 6)
+    )
+
+    full_x_values = [0, 100, 1_000, 10_000]
+    zoom_x_values = [0, 10, 25, 50, 75, 100]
+
     for model, k, label in plot_scenarios:
         qrow = combined_summary[
             (combined_summary["embed_model"] == model)
             & (combined_summary["top_k"] == k)
         ]
-        irow = block_b[block_b["embed_model"] == model]
+
+        irow = block_b[
+            block_b["embed_model"] == model
+        ]
+
         if qrow.empty or irow.empty:
             continue
+
         start = irow.iloc[0]["cpu_ram_wh_median"]
-        slope = qrow.iloc[0]["cpu_ram_wh_per_question_median"]
-        y_values = [start + n * slope for n in x_values]
-        ax.plot(x_values, y_values, marker="o", label=label)
-    ax.set_xlabel("Number of questions")
-    ax.set_ylabel("Cumulative CPU + estimated RAM energy (Wh)")
-    ax.set_title("Cumulative energy: one index build plus query energy")
-    ax.grid(True, alpha=0.3)
-    ax.legend()
+        slope = qrow.iloc[0][
+            "cpu_ram_wh_per_question_median"
+        ]
+
+        full_y_values = [
+            start + n * slope for n in full_x_values
+        ]
+        zoom_y_values = [
+            start + n * slope for n in zoom_x_values
+        ]
+
+        ax_full.plot(
+            full_x_values,
+            full_y_values,
+            marker="o",
+            label=label,
+        )
+
+        ax_zoom.plot(
+            zoom_x_values,
+            zoom_y_values,
+            marker="o",
+            label=label,
+        )
+
+    ax_full.set_xlabel("Number of questions")
+    ax_full.set_ylabel(
+        "Cumulative CPU + estimated RAM energy (Wh)"
+    )
+    ax_full.set_title("Full range: 0–10,000 questions")
+    ax_full.grid(True, alpha=0.3)
+    ax_full.legend()
+
+    ax_zoom.set_xlabel("Number of questions")
+    ax_zoom.set_ylabel(
+        "Cumulative CPU + estimated RAM energy (Wh)"
+    )
+    ax_zoom.set_title("Break-even detail: 0–100 questions")
+    ax_zoom.set_xlim(0, 100)
+    ax_zoom.grid(True, alpha=0.3)
+    ax_zoom.legend()
+
+    fig.suptitle(
+        "Cumulative energy: one index build plus query energy"
+    )
     fig.tight_layout()
-    fig.savefig(OUT / "cumulative_energy_vs_questions.png", dpi=200)
+    fig.savefig(
+        OUT / "cumulative_energy_vs_questions.png",
+        dpi=200,
+    )
     plt.close(fig)
 
     # 8. Existing query energy plot.
@@ -375,8 +427,6 @@ def main():
         "3.5 combined CPU + estimated-RAM query equivalents for bge-small "
         "and approximately 38 for bge-large at k=4. These are approximate "
         "energy break-even values, not quality or financial break-even points.",
-        "Block C did not measure bge-large at k=10. The k=10 results "
-        "shown in this report are for bge-small.",
         "",
         f"Across all {len(log)} successful run-log rows in A, B, C, "
         f"C-resume and C-timed, total measured CPU energy is "

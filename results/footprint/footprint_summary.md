@@ -5,7 +5,6 @@
 For bge-small at k=4, generation uses approximately 0.165 Wh of measured CPU energy per answer, while retrieval uses approximately 0.0001 Wh per question. These are separate stage costs; generation is much larger.
 
 The one-time Block B index-build energy is approximately 3.5 combined CPU + estimated-RAM query equivalents for bge-small and approximately 38 for bge-large at k=4. These are approximate energy break-even values, not quality or financial break-even points.
-Block C did not measure bge-large at k=10. The k=10 results shown in this report are for bge-small.
 
 Across all 693 successful run-log rows in A, B, C, C-resume and C-timed, total measured CPU energy is 602.960 Wh and estimated CPU-only CO2 is 207.418 g using the 2025 factor.
 
