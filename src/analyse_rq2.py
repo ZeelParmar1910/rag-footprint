@@ -795,7 +795,7 @@ def quality_plot(metadata, quality, generation):
             elif model == BASELINE:
                 label_offset = (5, 10)
             elif model == "bge-large":
-                label_offset = (5, 5)
+                label_offset = (-45, 5)
             else:
                 label_offset = (5, 5)
 
@@ -813,6 +813,7 @@ def quality_plot(metadata, quality, generation):
                 baseline_hit - 3.0,
                 linestyle="--",
                 linewidth=1,
+                color="grey",
                 label="bge-small − 3 pp limit",
             )
         elif metric == "f1_pct":
@@ -823,6 +824,7 @@ def quality_plot(metadata, quality, generation):
                 baseline_f1 - 3.0,
                 linestyle="--",
                 linewidth=1,
+                color="grey",
                 label="bge-small − 3 pp limit",
             )
 
