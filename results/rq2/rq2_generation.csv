@@ -1,5 +1,5 @@
-embed_model,generation_n_questions,em_pct,em_ci_low_pct,em_ci_high_pct,em_diff_pp,em_ci_low_pp,em_ci_high_pp,em_p_value,em_p_holm,f1_pct,f1_ci_low_pct,f1_ci_high_pct,f1_diff_pp,f1_ci_low_pp,f1_ci_high_pp,f1_p_value,f1_p_holm,f1_verdict,generation_status
-minilm,,,,,,,,,,,,,,,,,,,pending
-bge-small,,,,,,,,,,,,,,,,,,,pending
-bge-base,,,,,,,,,,,,,,,,,,,pending
-bge-large,,,,,,,,,,,,,,,,,,,pending
+embed_model,generation_n_questions,em_pct,em_ci_low_pct,em_ci_high_pct,f1_pct,f1_ci_low_pct,f1_ci_high_pct,generation_status,em_diff_pp,em_ci_low_pp,em_ci_high_pp,em_p_value,f1_diff_pp,f1_ci_low_pp,f1_ci_high_pp,f1_p_value,f1_verdict,em_p_holm,f1_p_holm
+minilm,200,35.000000,28.500000,41.500000,45.824033,39.481494,52.292510,complete,0.500000,-6.000000,6.500000,0.938806,-0.595865,-6.778495,5.532700,0.848715,unclear,1.000000,1.000000
+bge-small,200,34.500000,28.000000,41.000000,46.419898,40.227064,52.761080,complete,0.000000,,,,0.000000,,,,baseline,,
+bge-base,200,39.000000,32.000000,46.000000,50.576167,44.444736,56.877153,complete,4.500000,0.000000,9.000000,0.061194,4.156268,0.168717,8.205879,0.043396,within limits,0.183582,0.130187
+bge-large,200,34.500000,28.000000,41.000000,47.111932,40.985902,53.321122,complete,0.000000,-5.000000,5.000000,1.000000,0.692034,-4.372715,5.753030,0.784322,unclear,1.000000,1.000000
