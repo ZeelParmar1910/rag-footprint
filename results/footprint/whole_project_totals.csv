@@ -1,0 +1,2 @@
+included_blocks,successful_run_rows,total_measured_cpu_energy_wh,total_estimated_ram_energy_wh,total_cpu_ram_energy_wh,total_cpu_co2_2025_g,total_cpu_ram_co2_2025_g,total_cpu_co2_2024_g,total_cpu_ram_co2_2024_g
+"A, B, C, C-resume, C-timed",693,602.96043627,502.01202500,1104.97246127,207.41839008,380.11052668,212.84503400,390.05527883
