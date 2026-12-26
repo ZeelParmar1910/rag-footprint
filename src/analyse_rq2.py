@@ -275,6 +275,7 @@ def metadata_table():
         "text_mb",
         "index_mb",
         "n_chunks",
+        "truncated_fraction",
     ]]
 
 
@@ -288,14 +289,20 @@ def stage_columns(prefix):
         f"{prefix}_time_median_s",
         f"{prefix}_time_min_s",
         f"{prefix}_time_max_s",
+        f"{prefix}_time_p25_s",
+        f"{prefix}_time_p75_s",
 
         f"{prefix}_cpu_wh_median",
         f"{prefix}_cpu_wh_min",
         f"{prefix}_cpu_wh_max",
+        f"{prefix}_cpu_wh_p25",
+        f"{prefix}_cpu_wh_p75",
 
         f"{prefix}_ram_wh_median",
         f"{prefix}_ram_wh_min",
         f"{prefix}_ram_wh_max",
+        f"{prefix}_ram_wh_p25",
+        f"{prefix}_ram_wh_p75",
 
         f"{prefix}_peak_ram_gb_median",
         f"{prefix}_peak_ram_gb_min",
@@ -313,7 +320,10 @@ def empty_resource_table():
         + [
             "latency_repeats",
             "latency_median_ms",
-            "latency_p95_ms",
+        "retrieval_latency_change_pct",
+        "latency_p95_ms",
+        "latency_p25_ms",
+        "latency_p75_ms",
         ]
     )
 
@@ -361,14 +371,32 @@ def stage_resource_table(log, stage, prefix):
             f"{prefix}_time_median_s": ("duration_s", "median"),
             f"{prefix}_time_min_s": ("duration_s", "min"),
             f"{prefix}_time_max_s": ("duration_s", "max"),
+            f"{prefix}_time_p25_s": (
+                "duration_s", lambda values: values.quantile(0.25)
+            ),
+            f"{prefix}_time_p75_s": (
+                "duration_s", lambda values: values.quantile(0.75)
+            ),
 
             f"{prefix}_cpu_wh_median": ("cpu_wh", "median"),
             f"{prefix}_cpu_wh_min": ("cpu_wh", "min"),
             f"{prefix}_cpu_wh_max": ("cpu_wh", "max"),
+            f"{prefix}_cpu_wh_p25": (
+                "cpu_wh", lambda values: values.quantile(0.25)
+            ),
+            f"{prefix}_cpu_wh_p75": (
+                "cpu_wh", lambda values: values.quantile(0.75)
+            ),
 
             f"{prefix}_ram_wh_median": ("ram_wh", "median"),
             f"{prefix}_ram_wh_min": ("ram_wh", "min"),
             f"{prefix}_ram_wh_max": ("ram_wh", "max"),
+            f"{prefix}_ram_wh_p25": (
+                "ram_wh", lambda values: values.quantile(0.25)
+            ),
+            f"{prefix}_ram_wh_p75": (
+                "ram_wh", lambda values: values.quantile(0.75)
+            ),
 
             f"{prefix}_peak_ram_gb_median": (
                 "peak_ram_gb", "median"
@@ -434,6 +462,8 @@ def latency_table(log):
         latency_repeats=("repeat", "nunique"),
         latency_median_ms=("median_ms", "median"),
         latency_p95_ms=("p95_ms", "median"),
+        latency_p25_ms=("median_ms", lambda values: values.quantile(0.25)),
+        latency_p75_ms=("median_ms", lambda values: values.quantile(0.75)),
     ).reset_index()
 
     return result
@@ -709,9 +739,11 @@ def quality_plot(metadata, quality, generation):
         ),
     ]
 
-    for ax, (metric, low_col, high_col, title) in zip(
-        axes, metrics
-    ):
+    baseline_hit = quality.loc[
+        quality["embed_model"] == BASELINE, "hit_rate_at_4_pct"
+    ].iloc[0]
+
+    for ax, (metric, low_col, high_col, title) in zip(axes, metrics):
         if metric == "hit_rate_at_4_pct":
             current = plot_data
         else:
@@ -730,6 +762,7 @@ def quality_plot(metadata, quality, generation):
                 )
                 ax.set_xlabel("Embedding model size (MB)")
                 ax.set_ylabel("Score (%)")
+                ax.set_xlim(0, 1500)
                 continue
 
         for _, row in current.iterrows():
@@ -757,33 +790,60 @@ def quality_plot(metadata, quality, generation):
                 label=model,
             )
 
+            if model == "minilm":
+                label_offset = (5, -13)
+            elif model == BASELINE:
+                label_offset = (5, 10)
+            elif model == "bge-large":
+                label_offset = (-45, 5)
+            else:
+                label_offset = (5, 5)
+
             ax.annotate(
                 model,
                 (x, y),
-                xytext=(5, 5),
+                xytext=label_offset,
                 textcoords="offset points",
                 fontsize=8,
+            )
+
+        # The agreed quality limit is three percentage points below baseline.
+        if metric == "hit_rate_at_4_pct":
+            ax.axhline(
+                baseline_hit - 3.0,
+                linestyle="--",
+                linewidth=1,
+                color="grey",
+                label="bge-small − 3 pp limit",
+            )
+        elif metric == "f1_pct":
+            baseline_f1 = generation.loc[
+                generation["embed_model"] == BASELINE, "f1_pct"
+            ].iloc[0]
+            ax.axhline(
+                baseline_f1 - 3.0,
+                linestyle="--",
+                linewidth=1,
+                color="grey",
+                label="bge-small − 3 pp limit",
             )
 
         ax.set_title(title)
         ax.set_xlabel("Embedding model size (MB)")
         ax.set_ylabel("Score (%)")
+        ax.set_xlim(0, 1500)
         ax.grid(True, alpha=0.3)
 
     handles, labels = axes[0].get_legend_handles_labels()
-
     if handles:
         fig.legend(
             handles,
             labels,
             loc="lower center",
-            ncol=len(labels),
+            ncol=max(1, len(labels)),
         )
 
-    fig.suptitle(
-        "RQ2: Embedding model size versus quality"
-    )
-
+    fig.suptitle("RQ2: Embedding model size versus quality")
     fig.tight_layout(rect=[0, 0.12, 1, 0.93])
 
     path = OUT / "rq2_model_size_vs_quality.png"
@@ -791,6 +851,67 @@ def quality_plot(metadata, quality, generation):
     plt.close(fig)
 
     print(f"\nQuality plot written to: {path}")
+
+
+def write_markdown_summary(summary):
+    """Write a compact, report-ready RQ2 results table."""
+
+    columns = [
+        ("embed_model", "Model"),
+        ("model_mb", "Model size (MB)"),
+        ("truncated_fraction", "Truncated fraction"),
+        ("build_time_median_s", "Build time (s)"),
+        ("build_cpu_wh_median", "Build CPU energy (Wh)"),
+        ("latency_median_ms", "Retrieval latency (ms)"),
+        ("hit_rate_at_4_pct", "Hit rate at 4 (%)"),
+        ("verdict", "Hit-rate verdict"),
+        ("em_pct", "Exact match (%)"),
+        ("f1_pct", "F1 (%)"),
+        ("f1_verdict", "F1 verdict"),
+    ]
+
+    lines = [
+        "# RQ2: Embedding model comparison",
+        "",
+        "Baseline chunking: 512 tokens, 10% overlap. "
+        "Retrieval hit rate uses all 10,570 questions; "
+        "generation scores use 200 questions per model. "
+        "Resource values are medians of successful Block B repeats.",
+        "",
+        "| " + " | ".join(label for _, label in columns) + " |",
+        "| " + " | ".join("---" for _ in columns) + " |",
+    ]
+
+    for _, row in summary.iterrows():
+        values = []
+        for key, _ in columns:
+            value = row.get(key, np.nan)
+            if pd.isna(value):
+                values.append("—")
+            elif key == "embed_model":
+                values.append(str(value))
+            elif key == "truncated_fraction":
+                values.append(f"{float(value) * 100:.1f}%")
+            elif key in {"verdict", "f1_verdict"}:
+                values.append(str(value))
+            else:
+                values.append(f"{float(value):.2f}")
+        lines.append("| " + " | ".join(values) + " |")
+
+    lines.extend([
+        "",
+        "Percentage changes versus bge-small are included in "
+        "`rq2_summary.csv` for model size, build time, build CPU energy "
+        "and retrieval latency.",
+        "",
+        "The three-percentage-point quality-limit lines are shown in "
+        "`rq2_model_size_vs_quality.png` for retrieval hit rate and F1.",
+    ])
+
+    (OUT / "rq2_summary.md").write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
 
 
 # ---------------------------------------------------------------------
@@ -832,7 +953,24 @@ def main():
         validate="one_to_one",
     )
 
-    # Save individual and combined tables.
+    # Percentage change relative to the bge-small baseline.
+    baseline_row = summary.loc[summary["embed_model"] == BASELINE].iloc[0]
+    percentage_metrics = {
+        "model_size_change_pct": "model_mb",
+        "build_time_change_pct": "build_time_median_s",
+        "build_energy_change_pct": "build_cpu_wh_median",
+        "retrieval_latency_change_pct": "latency_median_ms",
+    }
+    for output_column, source_column in percentage_metrics.items():
+        baseline_value = baseline_row[source_column]
+        if pd.isna(baseline_value) or baseline_value == 0:
+            summary[output_column] = np.nan
+        else:
+            summary[output_column] = (
+                (summary[source_column] / baseline_value) - 1
+            ) * 100
+
+# Save individual and combined tables.
     quality.to_csv(
         OUT / "rq2_quality.csv",
         index=False,
@@ -857,7 +995,9 @@ def main():
         float_format="%.6f",
     )
 
-    # Generate model-size-versus-quality plot.
+    write_markdown_summary(summary)
+    print(f"Markdown summary written to: {OUT / 'rq2_summary.md'}")
+# Generate model-size-versus-quality plot.
     quality_plot(metadata, quality, generation)
 
     # Console summary.
@@ -865,18 +1005,32 @@ def main():
         "embed_model",
         "dim",
         "model_mb",
+        "model_size_change_pct",
+        "truncated_fraction",
         "index_mb",
 
         "build_repeats",
         "build_time_median_s",
+        "build_time_change_pct",
+        "build_time_p25_s",
+        "build_time_p75_s",
         "build_cpu_wh_median",
+        "build_energy_change_pct",
+        "build_cpu_wh_p25",
+        "build_cpu_wh_p75",
         "build_ram_wh_median",
+        "build_ram_wh_p25",
+        "build_ram_wh_p75",
         "build_peak_ram_gb_median",
 
         "retrieve_repeats",
         "retrieve_time_median_s",
         "retrieve_cpu_wh_median",
+        "retrieve_cpu_wh_p25",
+        "retrieve_cpu_wh_p75",
         "retrieve_ram_wh_median",
+        "retrieve_ram_wh_p25",
+        "retrieve_ram_wh_p75",
         "retrieve_peak_ram_gb_median",
 
         "latency_repeats",
