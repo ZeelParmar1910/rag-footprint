@@ -9,18 +9,18 @@ time, tokens, energy and answer quality of a small, fully local RAG system. Data
 development set (48 articles, 10,570 questions). Generator: Qwen2.5-1.5B-Instruct on the CPU.
 
 **Read `PROTOCOL.md` first.** It is the agreed method: dataset, hardware, metrics, repeats,
-exclusion rules and every change with its reason. It is at version 1.7.
+exclusion rules and every change with its reason. It is at version 1.8.
 
 **Final presentation and report submission: 11 January 2027.**
 
-## Status (23 December 2026)
+## Status (26 December 2026)
 
 All measured experiments are complete. The experiment data are frozen: nothing in
 `results/run_log.csv`, `results/hits/` or `results/generation/` changes from here on.
 
 | Part | Owner | Status |
 | --- | --- | --- |
-| Environment, protocol (version 1.7), run log, CodeCarbon check | shared | Done |
+| Environment, protocol (version 1.8), run log, CodeCarbon check | shared | Done |
 | Data preparation, chunking, index builder, retrieval evaluation | Zeel | Done |
 | Block A (RQ1): quality pass and 120 timed runs for 12 chunk setups | Zeel (runs) | Done, 11 Dec |
 | Code for block B (embedding models) and block C (generation, scoring) | Deepika | Done |
@@ -28,21 +28,23 @@ All measured experiments are complete. The experiment data are frozen: nothing i
 | Block B (RQ2): quality pass and 40 timed runs for 4 embedding models | Zeel (runs) | Done, 15 Dec |
 | Block C (RQ2, RQ3): pilots 1 and 2; 9 setups x 200 questions; 4 timed repeats per setup | Zeel (runs) | Done, 23 Dec |
 | RQ1 analysis | Vighnajit | Done |
-| RQ2 analysis | Niraj | Script merged. **Rerun on the final data**; four improvements and the interquartile range still open |
+| RQ2 analysis | Niraj | Done, 24 Dec (final data, interquartile ranges, truncation and percent-change columns, `rq2_summary.md`) |
 | RQ3 analysis | Vighnajit | Script merged. **Rerun on the final data**; include timed repeats 3 and 4; add "smallest k within the limit of the best k" |
-| Log audit, footprint and CO2 analysis | Amal | **Open** (see deadlines below) |
-| Hand-scoring of 50 answers by two scorers | Deepika and one other member | Open |
+| Log audit (`src/audit_log.py`) and footprint/CO2 analysis (`src/analyse_footprint.py`) | Niraj | Done, 24 Dec (official version) |
+| Independent cross-check of the footprint analysis and log audit | Amal | Results identical to the official version; scripts to be added as `src/verify_footprint.py` and `src/verify_audit.py` |
+| Protocol review of sections 5 and 10 | Amal | Done, 26 Dec; changes in protocol version 1.8 |
+| Report sections: footprint and CO2, limitations; slide outline | Amal | Drafts done, 26 Dec; to be added to the repository |
+| Hand-scoring of 50 answers by two scorers | Deepika (scorer 1), Niraj (scorer 2) | Scorer 1 done; scorer 2 open |
 | Report and presentation | all | Open |
 
 ## Deadlines until submission
 
 | Date | What | Who |
 | --- | --- | --- |
-| 23 Dec | Log audit redone from the file (script + `results/log_audit.md`); protocol review of sections 5 and 10 | Amal |
-| 24 Dec | `src/analyse_footprint.py`, first version | Amal |
-| 27 Dec | Slide outline | Amal |
-| 29 Dec | RQ2 and RQ3 analysis rerun on the final data and pushed; final footprint numbers and block C audit | Niraj, Vighnajit, Amal |
-| 30 Dec | Report sections: RQ2, RQ3 and error analysis, footprint and CO2, limitations, manual check of 50 answers | Niraj, Vighnajit, Amal, Deepika |
+| 28 Dec | Pull request with slide outline, report drafts, protocol review and the cross-check scripts | Amal |
+| 29 Dec | RQ3 analysis rerun on the final data (all four timed repeats; smallest k within the limit of the best k) | Vighnajit |
+| 29 Dec | Manual scoring of 50 answers with both scorers' columns, agreement and chart | Deepika, Niraj |
+| 30 Dec | Report sections: RQ2, RQ3 and error analysis, manual check of 50 answers | Niraj, Vighnajit, Deepika |
 | 3 Jan | Conclusion and recommendation; first full slide draft | Zeel with all; Amal leads slides |
 | 6 Jan | Report and slides complete; team read-through | all |
 | 8 Jan | Rehearsal | all |
@@ -96,6 +98,10 @@ Git; `index.py` recreates it.
 | `src/create_dev_set.py`, `src/test_prompt_dev.py` | Prompt-development sample `data/dev20.json` (outside the test samples) |
 | `src/run_generation_official.py` | Block C (RQ2, RQ3): pilots, full pass and timed repeats; saves every answer and resumes |
 | `src/analyse_rq1.py`, `src/analyse_rq2.py`, `src/analyse_rq3.py` | Tables, 95% ranges, verdicts and plots per research question |
+| `src/audit_log.py` | Checks the run log (row counts, excluded rows, zero energy, idle row per session, repeat counts, idle power per session) and writes `results/log_audit.md` |
+| `src/analyse_footprint.py` | Indexing vs query energy, break-even, query-volume scenarios, whole-project totals and CO2 estimates; writes `results/footprint/` |
+| `src/check_codecarbon.py` | One-off check of the CodeCarbon energy reading (10 Dec) |
+| `src/run_generation.py` | Local smoke test for development only; produces no results |
 
 ## Result files
 
@@ -111,12 +117,14 @@ Git; `index.py` recreates it.
 | `results/generation/C-timed_*_r1..r4.csv` | Timed repeats, 20 questions each |
 | `results/generation/C-pilot*_*.csv`, `dev20_prompt_check.csv` | Pilots and prompt development; not results |
 | `results/rq1/`, `results/rq2/`, `results/rq3/` | Output of the analysis scripts |
+| `results/log_audit.md` | Output of `src/audit_log.py` |
+| `results/footprint/` | Output of `src/analyse_footprint.py` |
 | `pilot_2026-11-15/` | November pilot, kept as a record only |
 
 ## Results
 
-Computed with the team's analysis scripts on the final data. The owners of RQ2 and RQ3 push
-the final output files; until then, treat RQ2 and RQ3 figures here as provisional.
+Computed with the team's analysis scripts on the final data. RQ1, RQ2 and the footprint
+results are final. RQ3 figures are provisional until the RQ3 rerun is pushed.
 
 ### RQ1: chunk size and overlap (block A)
 
@@ -182,9 +190,14 @@ timed repeats); the spread between them was at most about 7%.
 
 - Generating one answer at the baseline costs about 0.17 Wh; retrieving for one question
   about 0.0001 Wh. Generation is almost the whole query cost.
-- Building the baseline index costs as much CPU energy as answering about 3.5 questions;
-  even the bge-large index equals about 37 answers. Over a system's life, query cost
-  dominates. (Final numbers and CO2 estimates: Amal's footprint analysis.)
+- Building the baseline index costs as much energy as answering about 3.5 questions; even
+  the bge-large index equals about 38 answers. Over a system's life, query cost dominates.
+- Retrieving too deep costs more than a larger embedding model: from about 23 questions on,
+  bge-small at k = 10 has used more energy in total than bge-large at k = 4, index included.
+- All measured runs of the project used 603 Wh of CPU energy, about 207 g CO2 (estimate,
+  344 g/kWh; about 380 g including the RAM estimate). Details: `results/footprint/footprint_summary.md`.
+- The footprint analysis was implemented independently by two team members with identical
+  results.
 
 ## Data and licences
 

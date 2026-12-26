@@ -1,6 +1,6 @@
 # Protocol: The Footprint of RAG Components (Project 8)
 
-**Version 1.7, 23 December 2026.** Version 1.0 was written on 10 December 2026, before any measured run.
+**Version 1.8, 26 December 2026.** Version 1.0 was written on 10 December 2026, before any measured run.
 
 Team: Zeel Dharmendrakumar Parmar, Vighnajit Kailas, Niraj Patil, Deepika Mudireddy, Amal Siby.  
 Supervisor: Iftikhar Ahmed. Module: Sustainable Data.
@@ -64,13 +64,14 @@ Conditions for every measuring session: plugged in, on a hard flat surface, othe
 
 - Tool: CodeCarbon 3.3.3, offline mode, sampling every 1 second, through the single wrapper `src/measure.py`.
 - CPU: measured through the Windows Energy Meter Interface (processor RAPL counters). This is a reading of the processor package, not of the whole laptop.
-- RAM: not measured. CodeCarbon uses a fixed estimate of 10 W, so RAM energy is simply 10 W multiplied by run time.
-- GPU: none tracked.
+- RAM: not measured. CodeCarbon uses a fixed estimate of 10 W, so RAM energy is simply 10 W multiplied by run time. The 10 W value is a modelling assumption, not a measured RAM power; every combined CPU + RAM figure and every CO2 figure based on it inherits that assumption.
+- GPU: the laptop has no dedicated GPU; none is tracked.
 - Not included: screen, storage, fans, charger losses, network.
 - Because the RAM part is a constant, CPU energy (measured) and RAM energy (estimated) are reported in separate columns, and each result states which one it is based on.
 - Check on 10 December 2026: about 2.8 W CPU package power when idle and about 16.6 W under a busy loop, so the reading reacts to work.
 - Idle reference: a 5-minute idle measurement at the start of each timed session, logged as stage `idle`, reported separately and never subtracted silently.
-- CO2 estimate: kWh x 344 g CO2/kWh (German grid average 2025, Umweltbundesamt, preliminary). Sensitivity check with 353 g/kWh (2024). Always labelled an estimate.
+- CO2 estimate: kWh x 344 g CO2/kWh (German grid average 2025, Umweltbundesamt, preliminary). Sensitivity check with 353 g/kWh (2024). Always labelled an estimate. The factors are applied to the energy inside the boundary above (measured CPU energy, and separately to CPU plus estimated RAM energy), never to whole-laptop energy.
+- Short stages: CodeCarbon samples every second, so stages shorter than about one second (the retrieval stage of the 20-question block C timed repeats takes about 0.4 s) have a larger relative uncertainty. Per-question retrieval energy is therefore reported from blocks A and B, where one retrieval stage covers 1,000 questions and lasts about 25 seconds or more.
 
 ## 6. Setups
 
@@ -135,11 +136,13 @@ Time, tokens, memory, storage and model size are proxies for resource use, not d
 ## 10. Run log and exclusion rules
 
 - Every measured stage appends one row to `results/run_log.csv` automatically. Stages: `load`, `index` (one-time indexing cost), `retrieve`, `generate` (repeated query cost), `idle`. Indexing and query costs are never added together without saying so.
-- The `block` column separates measured runs (`A`, `B`, `C`) from set-up and quality passes (`setup`, `A-quality`), which are not used for time or energy results.
+- The `block` column separates measured runs from all other rows. Measured blocks: `A` (RQ1), `B` (RQ2 embedding models), `C` (block C full pass, first 100 questions), `C-resume` (full pass, second 100 questions, Stage 2) and `C-timed` (timed repeats 1 to 4, 20 questions each). Not used for time or energy results: `setup`, `A-quality`, `B-quality`, `C-pilot`, `C-pilot2`.
+- Sessions: the log has no session column. Each measuring session starts with one 5-minute `idle` row, and every measured row belongs to the session of the latest idle row before it in time. The idle rows of block C sessions are logged with block `C`, also for sessions that ran `C-resume` and `C-timed` jobs. `src/audit_log.py` uses this rule.
 - A run is excluded and repeated if (a) it crashes, (b) it runs out of memory, (c) its duration is more than 20% above the median of the same setup's repeats, or (d) the laptop was used during the run.
-- The 20% slow-repeat exclusion rule in (c) does not apply to block C because block C has only two timed repeats per setup. Both timed repeats are retained unless another exclusion condition (a), (b) or (d) applies.
+- The 20% slow-repeat exclusion rule in (c) does not apply to block C. This was decided before the block C runs, when two timed repeats per setup were planned, and it is kept after Stages 2 and 3 added repeats 3 and 4: applying the rule after seeing the data would be a post-hoc choice, and for generation the reported resource measure is CPU energy, which varied by at most about 7% across the five measurements per setup, while run time varied by up to about 39%. All block C runs are retained unless condition (a), (b) or (d) applies; none did.
 - Rule (c) is applied in one round only per block. What remains is reported as the minimum-to-maximum range.
 - Excluded runs stay in the log with status `excluded` and the reason. The log is never edited by hand.
+- Known exception: block B, bge-base, repeat 5 has two `load` rows with status `ok` (run IDs `d52a98bf`, 14 Dec 13:00, and `01b036f3`, 14 Dec 19:32). The first attempt was interrupted during its index stage (`60abe7ec`, excluded, KeyboardInterrupt); only that index row was marked excluded, while its load row kept status `ok`. The repeat was then run again in full. No result uses the load stage (indexing cost is the `index` stage, and model loading is excluded from the footprint analysis), so no result is affected. The row is documented here instead of being edited.
 - Known variation: in block A, a four-hour session ran about 25 to 30% slower than an earlier session under the same conditions. This is reported as a limitation.
 - Generation answers are saved incrementally to CSV files. Completed questions are skipped when an interrupted run is restarted. Resumed measurement sessions are identified separately and are not treated as uninterrupted timed runs. Missing indexes are prepared separately from generation measurements.
 
@@ -182,3 +185,4 @@ Model training, hardware manufacturing, data-centre operation, multi-step questi
 | 21 Dec 2026 | Block C Stage 1 complete: 9 setups x 100 questions (`data/sample100.json`) and 2 timed repeats of 20 questions per setup; 27 jobs, all status ok, none excluded. From the second session on, `HF_HUB_OFFLINE=1` was set so that models load from the local cache without contacting the Hugging Face Hub. | The first session stopped between two jobs; the next job had not started generating, so no answers or measurements were lost. Offline mode loads the same cached model revisions (section 4) and removes network access from the measured load stage. |
 | 22 Dec 2026 | Block C Stage 2 complete: the full pass was extended to 200 questions (`data/sample200.json`) for all 9 setups. The second 100 questions are logged as block `C-resume` (note `previous answers=100`). | Time allowed Stage 2 before the 26 Dec cut-off (section 11). `sample200.json` begins with the 100 questions of `sample100.json`, so the first 100 answers were kept and only the new questions were generated. |
 | 23 Dec 2026 | Block C Stage 3 complete: timed repeats 3 and 4 for all 9 setups (18 jobs, all status ok). Each setup now has 5 energy measurements: the full pass and 4 timed repeats. Version 1.7: blocks B and C marked done; actual computing time recorded in section 11. | Completes the generation repeats promised in the proposal. Answers were identical in all four timed repeats of each setup (greedy decoding), so repeats differ only in time and energy. Experiment data frozen. |
+| 26 Dec 2026 | Version 1.8, after the team's protocol review of sections 5 and 10 (Amal Siby): section 10 lists all measured blocks (`C-resume`, `C-timed`) and the rule that maps idle rows to sessions; the reason for not applying the slow-repeat rule to block C is updated for four timed repeats; the duplicate `ok` load row of bge-base repeat 5 is documented as a known exception; section 5 states that the 10 W RAM value is an assumption, that the CO2 factors apply only to the measured boundary, and that per-question retrieval energy comes from blocks A and B because sub-second stages are near the 1-second sampling interval. The footprint analysis (`src/analyse_footprint.py`, Niraj Patil) was implemented a second time independently (Amal Siby); both implementations give identical results (602.96 Wh total measured CPU energy; break-even 3.49 questions for bge-small and 38.3 for bge-large). | The review found statements that no longer matched the final staged block C design and one undocumented irregularity in the log. The data were frozen on 23 December 2026, before the planned cut-off of 26 December; no data changed. The independent second implementation verifies the footprint numbers. |
