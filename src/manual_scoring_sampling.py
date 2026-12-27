@@ -44,7 +44,7 @@ for i, file in enumerate(files):
 assert len(sample) == 50
 
 # Load existing scorer 1 file
-with (folder / "manual_scoring_scorer1.csv").open(
+with Path("results/manual_scoring/manual_scoring_scorer1.csv").open(
     "r", encoding="utf-8-sig", newline=""
 ) as f:
     existing = list(csv.DictReader(f))

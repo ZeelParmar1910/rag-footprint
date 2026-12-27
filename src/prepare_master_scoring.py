@@ -12,7 +12,7 @@ with (folder / "reproduced_sample.csv").open(
 
 # Load scorer 1 results
 with Path(
-    "results/generation/manual_scoring_scorer1.csv"
+    "results/manual_scoring/manual_scoring_scorer1.csv"
 ).open(encoding="utf-8-sig", newline="") as f:
     scores = list(csv.DictReader(f))
 
