@@ -1,0 +1,14 @@
+﻿Metric,Value
+Total answers,50
+Human correct,26
+Human partly,4
+Human wrong,20
+EM missed correct,7
+EM wrong positive,0
+EM partly positive,0
+Wrong answers with positive F1,3
+Containment missed correct,1
+Containment wrong positive,0
+Containment partly positive,1
+EM agreement percentage,86.0
+Containment agreement percentage,96.0

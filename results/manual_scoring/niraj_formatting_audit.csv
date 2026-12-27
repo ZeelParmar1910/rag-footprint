@@ -1,0 +1,3 @@
+excel_row,qid,setup,original_answer,excel_value,reason
+37,5725d16aec44d21400f3d61f,C_bge-small_k5_r0,"128,843",128843,Equivalent Excel formatting
+38,57275e125951b619008f88d8,C_bge-small_k5_r0,"May 9, 1960",1960-05-09 00:00:00,Equivalent Excel formatting
