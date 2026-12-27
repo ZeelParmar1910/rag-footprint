@@ -1,0 +1,10 @@
+setup,correct,partly,wrong,Total,Correct_Percentage
+C_bge-base_k4_r0,1,0,5,6,16.67
+C_bge-large_k4_r0,4,1,1,6,66.67
+C_bge-small_k10_r0,3,0,3,6,50.0
+C_bge-small_k1_r0,3,1,2,6,50.0
+C_bge-small_k3_r0,4,0,2,6,66.67
+C_bge-small_k4_r0,3,1,1,5,60.0
+C_bge-small_k5_r0,4,0,1,5,80.0
+C_minilm_k4_r0,4,0,1,5,80.0
+C_none_k0_r0,0,1,4,5,0.0
