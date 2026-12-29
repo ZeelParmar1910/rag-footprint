@@ -17,7 +17,8 @@ Inputs
 Outputs (results/rq3/ for block C, results/rq3/<block>/ for pilots)
     rq3_summary.csv / rq3_summary.md   one row per setup
     rq3_quality.csv                    paired bootstrap against k = 4 for EM, F1, reference inside
-    rq3_timed_repeats.csv              answer time and CPU energy in the timed repeats (block C only)
+    rq3_timed_repeats.csv              answer time and CPU energy in timed repeats 1-4 (block C only)
+    rq3_smallest_k.csv                 every k against the best k; smallest k within the limit
     rq3_error_cases.csv                20 wrong answers to read, with a category hint
     rq3_tokens_vs_quality.png, rq3_energy_vs_quality.png
 
@@ -34,6 +35,11 @@ Method (PROTOCOL.md sections 8 and 9)
     estimate (10 W x time) and is reported separately. Retrieval and generation are query
     costs; they are shown in separate columns and only added in a column that says so.
     Model loading is a one-time cost and is not included per question.
+    Block C energy per question is the median of 5 measurements (full pass and timed
+    repeats 1 to 4), with minimum and maximum; PROTOCOL.md section 9.
+    Smallest k: the best k is the retrieval setup with the highest F1; every k is compared
+    with it in the same way as against k = 4, and the smallest k whose verdict is "within
+    limits" is reported, together with the smallest k without a "big loss".
 """
 import argparse
 import json
@@ -189,23 +195,127 @@ def build(block):
     return s, answers
 
 
+TIMED_REPEATS = (1, 2, 3, 4)   # Stage 1: repeats 1-2; Stage 3: repeats 3-4 (PROTOCOL.md section 9)
+
+
 def timed_repeats(block):
-    """Block C only: the two extra timed repeats on the 20 pilot questions."""
+    """Block C only: the 4 timed repeats on the same 20 questions, one row per setup and repeat.
+    Also checks that the answers are identical in all repeats (greedy decoding)."""
     if block != "C":
         return None
     log = pd.read_csv(RES / "run_log.csv")
     rows = []
     for m, k in SETUPS:
-        for r in (1, 2):
+        first = None
+        for r in TIMED_REPEATS:
             df = load_answers("C-timed", m, k, r)
             if df is None:
+                print(f"Warning: timed repeat {r} missing for {label(m, k)}.")
                 continue
+            if first is None:
+                first = df
+            same = bool(df.index.equals(first.index)
+                        and (df["answer"].fillna("") == first["answer"].fillna("")).all())
             e = energy_per_question(log, "C-timed", m, k, r)
             rows.append({"setup": label(m, k), "k": k, "repeat": r, "n_questions": len(df),
                          "answer_time_median_s": df["answer_time_s"].median(),
                          "generate_cpu_wh_q": e["generate_cpu_wh_q"],
-                         "generate_ram_wh_q": e["generate_ram_wh_q"]})
+                         "generate_ram_wh_q": e["generate_ram_wh_q"],
+                         "answers_same_as_repeat_1": same})
     return pd.DataFrame(rows) if rows else None
+
+
+def five_measurements(s, tr, block):
+    """Block C only: generation energy per question as the median of 5 measurements
+    (full pass + 4 timed repeats), with minimum and maximum (PROTOCOL.md section 9).
+    Answer time is the median over the 4 timed repeats, which use the same 20 questions."""
+    if tr is None or block != "C":
+        return s
+    out = []
+    for _, r in s.iterrows():
+        t = tr[tr.k == r.k]
+        cpu = [r.generate_cpu_wh_q] + t["generate_cpu_wh_q"].tolist()
+        ram = [r.generate_ram_wh_q] + t["generate_ram_wh_q"].tolist()
+        cpu = [v for v in cpu if pd.notna(v)]
+        ram = [v for v in ram if pd.notna(v)]
+        med = float(np.median(cpu))
+        out.append({"k": r.k,
+                    "n_energy_measurements": len(cpu),
+                    "generate_cpu_wh_q_median5": med,
+                    "generate_cpu_wh_q_min5": min(cpu),
+                    "generate_cpu_wh_q_max5": max(cpu),
+                    "generate_cpu_spread_pct": 100 * (max(cpu) - min(cpu)) / med,
+                    "generate_ram_wh_q_median5": float(np.median(ram)),
+                    "timed_answer_time_median_s": t["answer_time_median_s"].median(),
+                    "timed_answer_time_min_s": t["answer_time_median_s"].min(),
+                    "timed_answer_time_max_s": t["answer_time_median_s"].max()})
+    s = s.merge(pd.DataFrame(out), on="k", how="left")
+    b = s[s.k == BASE_K].iloc[0]
+    for c in ["generate_cpu_wh_q_median5", "timed_answer_time_median_s"]:
+        s[c + "_change_pct"] = 100 * (s[c] - b[c]) / b[c]
+    return s
+
+
+def smallest_k(s, answers):
+    """Smallest k whose F1 stays within the quality limit of the best k.
+    The best k is the retrieval setup with the highest F1. Every k is compared with it on the
+    same questions (paired bootstrap, same settings as against k = 4; Holm-adjusted p).
+    'within limits': the whole 95% range of the F1 difference is above -3 points.
+    'big loss': the whole range is below -3 points. Otherwise 'unclear'."""
+    k_rows = s[s.k > 0]
+    best_k = int(k_rows.loc[k_rows.f1_pct.idxmax(), "k"])
+    best = answers[best_k]
+    energy_col = ("generate_cpu_wh_q_median5" if "generate_cpu_wh_q_median5" in s.columns
+                  else "generate_cpu_wh_q")
+    rng = np.random.default_rng(SEED)
+    rows = []
+    for k in KS:
+        r = s[s.k == k].iloc[0]
+        if k == best_k:
+            obs, lo, hi, p, v = 0.0, np.nan, np.nan, np.nan, "best k"
+        else:
+            obs, lo, hi, p = paired_bootstrap(answers[k]["f1"], best["f1"], rng)
+            v = verdict(lo, hi)
+        rows.append({"k": k, "f1_pct": r.f1_pct, "f1_diff_vs_best": obs, "f1_lo": lo,
+                     "f1_hi": hi, "f1_p": p, "verdict_vs_best": v,
+                     "prompt_tokens": r.prompt_tokens,
+                     "generate_cpu_wh_q": r[energy_col]})
+    t = pd.DataFrame(rows)
+    mask = t["f1_p"].notna()
+    t.loc[mask, "f1_p_holm"] = holm(t.loc[mask, "f1_p"])
+    e_best = t.loc[t.k == best_k, "generate_cpu_wh_q"].iloc[0]
+    t["energy_change_vs_best_pct"] = 100 * (t["generate_cpu_wh_q"] - e_best) / e_best
+    ok = t[t.verdict_vs_best.isin(["best k", "within limits"])]
+    not_loss = t[t.verdict_vs_best != "big loss"]
+    result = {"best_k": best_k,
+              "smallest_k_within_limits": int(ok.k.min()),
+              "smallest_k_without_big_loss": int(not_loss.k.min())}
+    return t, result
+
+
+def smallest_k_markdown(t, res):
+    lines = [f"\n## Smallest k within the limit of the best k\n",
+             f"Best k (highest F1 among k = 1, 3, 4, 5, 10): **k = {res['best_k']}**. "
+             f"Each k is compared with it on the same 200 questions (paired bootstrap, "
+             f"{N_BOOT:,} resamples, seed {SEED}; limit {F1_LIMIT:.0f} F1 points).\n",
+             "| k | F1 (%) | F1 diff vs best k [95% range] | Verdict vs best k | "
+             "Prompt tokens | CPU Wh/question | Energy vs best k |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
+    for _, r in t.iterrows():
+        diff = ("-" if r.verdict_vs_best == "best k"
+                else f"{r.f1_diff_vs_best:+.1f} [{r.f1_lo:+.1f}, {r.f1_hi:+.1f}]")
+        lines.append(f"| {r.k} | {r.f1_pct:.1f} | {diff} | {r.verdict_vs_best} | "
+                     f"{r.prompt_tokens:,.0f} | {r.generate_cpu_wh_q:.4f} | "
+                     f"{r.energy_change_vs_best_pct:+.0f}% |")
+    lines.append("")
+    lines.append(f"- Smallest k **within limits** of the best k: "
+                 f"**k = {res['smallest_k_within_limits']}**"
+                 + (" (no smaller k is within limits; the 95% ranges are too wide to show "
+                    "that a smaller k loses less than 3 F1 points)."
+                    if res["smallest_k_within_limits"] == res["best_k"] else "."))
+    lines.append(f"- Smallest k **without a big loss** against the best k (verdict 'unclear' "
+                 f"or better): **k = {res['smallest_k_without_big_loss']}**.")
+    return "\n".join(lines) + "\n"
 
 
 def error_cases(answers, error_k, block):
@@ -245,26 +355,46 @@ def markdown(s, block, pilot):
     def num(v, fmt):
         return "n/a" if pd.isna(v) else format(v, fmt)
 
-    head = ["Setup", "Questions", "Prompt tokens", "Answer time median (s)",
-            "Generate CPU Wh/question (measured)", "Generate RAM Wh/question (estimate)",
-            "Retrieve CPU Wh/question", "EM (%)", "F1 (%)", "F1 diff vs k = 4 [95% range]",
-            "Reference inside (%)", "Verdict (F1)"]
+    five = "generate_cpu_wh_q_median5" in s.columns
+    if five:
+        energy_head = ["Generate CPU Wh/question, median of 5 [min, max] (measured)",
+                       "CPU energy vs k = 4", "Generate RAM Wh/question, median of 5 (estimate)"]
+    else:
+        energy_head = ["Generate CPU Wh/question (measured)", "CPU energy vs k = 4",
+                       "Generate RAM Wh/question (estimate)"]
+    head = (["Setup", "Questions", "Prompt tokens", "Answer time median (s)"] + energy_head
+            + ["EM (%)", "F1 (%)", "F1 diff vs k = 4 [95% range]", "Reference inside (%)",
+               "Verdict (F1)"])
     lines = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
     for _, r in s.iterrows():
-        lines.append("| " + " | ".join([
-            r.setup + (" (baseline)" if r.k == BASE_K else ""), str(r.n_questions),
-            f"{r.prompt_tokens:,.0f}", f"{r.answer_time_median_s:.1f}",
-            num(r.generate_cpu_wh_q, ".4f"), num(r.generate_ram_wh_q, ".4f"),
-            "-" if r.k == 0 else num(r.retrieve_cpu_wh_q, ".5f"),
-            f"{r.em_pct:.1f}", f"{r.f1_pct:.1f}", d(r, "f1"), f"{r.ref_inside_pct:.1f}",
-            r.verdict]) + " |")
+        if five:
+            energy = [f"{r.generate_cpu_wh_q_median5:.4f} [{r.generate_cpu_wh_q_min5:.4f}, "
+                      f"{r.generate_cpu_wh_q_max5:.4f}]",
+                      "baseline" if r.k == BASE_K
+                      else f"{r.generate_cpu_wh_q_median5_change_pct:+.0f}%",
+                      num(r.generate_ram_wh_q_median5, ".4f")]
+        else:
+            energy = [num(r.generate_cpu_wh_q, ".4f"),
+                      "baseline" if r.k == BASE_K else f"{r.generate_cpu_wh_q_change_pct:+.0f}%",
+                      num(r.generate_ram_wh_q, ".4f")]
+        lines.append("| " + " | ".join(
+            [r.setup + (" (baseline)" if r.k == BASE_K else ""), str(r.n_questions),
+             f"{r.prompt_tokens:,.0f}", f"{r.answer_time_median_s:.1f}"] + energy
+            + [f"{r.em_pct:.1f}", f"{r.f1_pct:.1f}", d(r, "f1"), f"{r.ref_inside_pct:.1f}",
+               r.verdict]) + " |")
     note = (f"\nBlock {block}. bge-small-en-v1.5, 512-token chunks, 10% overlap, "
             "Qwen2.5-1.5B-Instruct (32-bit, greedy, at most 64 new tokens), CPU only. "
             f"Ranges: paired bootstrap against k = 4, {N_BOOT:,} resamples, seed {SEED}. "
             f"Big loss = F1 more than {F1_LIMIT:.0f} points below k = 4. CPU energy is measured "
             "(RAPL via Windows EMI) and divided by the questions answered; RAM energy is an "
             "estimate (10 W x time). Energy per question includes checkpoint writing; model "
-            "loading is a one-time cost and is not included.\n")
+            "loading is a one-time cost and is not included. "
+            + ("Energy is the median of 5 measurements per setup (the 200-question full pass "
+               "and timed repeats 1 to 4 of 20 questions each), with minimum and maximum. "
+               "Answer time is the median over the 200 questions of the full pass. "
+               "Retrieval energy per question is reported from blocks A and B (PROTOCOL.md "
+               "section 5), because the block C retrieval stages are shorter than about one "
+               "second.\n" if five else "\n"))
     if pilot:
         note = ("\n**PILOT: for planning only, not results. With 20 questions the quality "
                 "differences are not reliable.**\n") + note
@@ -326,23 +456,35 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     s, answers = build(a.block)
+    tr = timed_repeats(a.block)
+    if tr is not None:
+        tr.to_csv(out / "rq3_timed_repeats.csv", index=False, float_format="%.6f")
+        counts = tr.groupby("k")["repeat"].nunique()
+        print(f"Timed repeats found per setup: {counts.to_dict()}")
+        if not tr["answers_same_as_repeat_1"].all():
+            print("Warning: answers differ between timed repeats:")
+            print(tr[~tr["answers_same_as_repeat_1"]][["setup", "repeat"]])
+    s = five_measurements(s, tr, a.block)
     s.to_csv(out / "rq3_summary.csv", index=False, float_format="%.6f")
     s[["setup", "k", "n_questions"] + [c for c in s.columns
       if c.split("_")[0] in ("em", "f1", "ref") and c != "ref_inside"]].to_csv(
         out / "rq3_quality.csv", index=False, float_format="%.4f")
-    (out / "rq3_summary.md").write_text(markdown(s, a.block, pilot), encoding="utf-8")
-    tr = timed_repeats(a.block)
-    if tr is not None:
-        tr.to_csv(out / "rq3_timed_repeats.csv", index=False, float_format="%.6f")
+    sk, sk_res = smallest_k(s, answers)
+    sk.to_csv(out / "rq3_smallest_k.csv", index=False, float_format="%.4f")
+    md = markdown(s, a.block, pilot) + smallest_k_markdown(sk, sk_res)
+    (out / "rq3_summary.md").write_text(md, encoding="utf-8")
     error_cases(answers, a.error_k, a.block).to_csv(out / "rq3_error_cases.csv", index=False)
     plot(s, "prompt_tokens", "Prompt tokens per question (Qwen tokenizer)",
          "RQ3: prompt length against answer quality", out / "rq3_tokens_vs_quality.png",
          a.block, pilot)
-    if s["generate_cpu_wh_q"].notna().all():
-        plot(s, "generate_cpu_wh_q", "Measured CPU energy per question, generation (Wh)",
+    ecol = "generate_cpu_wh_q_median5" if "generate_cpu_wh_q_median5" in s.columns \
+        else "generate_cpu_wh_q"
+    if s[ecol].notna().all():
+        plot(s, ecol, "Measured CPU energy per question, generation (Wh)"
+             + (", median of 5" if ecol.endswith("median5") else ""),
              "RQ3: energy against answer quality", out / "rq3_energy_vs_quality.png",
              a.block, pilot)
-    print(markdown(s, a.block, pilot))
+    print(md)
     if tr is None and not pilot:
         print("Timed repeats (C-timed) not found yet.")
     print(f"Written to {out}/")
