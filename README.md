@@ -125,8 +125,7 @@ Git; `index.py` recreates it.
 
 ## Results
 
-Computed with the team's analysis scripts on the final data. RQ1, RQ2 and the footprint
-results are final.
+Computed with the team's analysis scripts on the final data. All results are final.
 
 ### RQ1: chunk size and overlap (block A)
 
