@@ -13,7 +13,7 @@ exclusion rules and every change with its reason. It is at version 1.8.
 
 **Final presentation and report submission: 11 January 2027.**
 
-## Status (26 December 2026)
+## Status (1 January 2027)
 
 All measured experiments are complete. The experiment data are frozen: nothing in
 `results/run_log.csv`, `results/hits/` or `results/generation/` changes from here on.
@@ -29,21 +29,18 @@ All measured experiments are complete. The experiment data are frozen: nothing i
 | Block C (RQ2, RQ3): pilots 1 and 2; 9 setups x 200 questions; 4 timed repeats per setup | Zeel (runs) | Done, 23 Dec |
 | RQ1 analysis | Vighnajit | Done |
 | RQ2 analysis | Niraj | Done, 24 Dec (final data, interquartile ranges, truncation and percent-change columns, `rq2_summary.md`) |
-| RQ3 analysis | Vighnajit | Script merged. **Rerun on the final data**; include timed repeats 3 and 4; add "smallest k within the limit of the best k" |
+| RQ3 analysis | Vighnajit | Done, 29 Dec (final data, all four timed repeats, median of 5 energy measurements, comparison with the best k) |
 | Log audit (`src/audit_log.py`) and footprint/CO2 analysis (`src/analyse_footprint.py`) | Niraj | Done, 24 Dec (official version) |
-| Independent cross-check of the footprint analysis and log audit | Amal | Results identical to the official version; scripts to be added as `src/verify_footprint.py` and `src/verify_audit.py` |
+| Independent cross-check of the footprint analysis and log audit (`src/verify_footprint.py`, `src/verify_audit.py`) | Amal | Done; results identical to the official version |
 | Protocol review of sections 5 and 10 | Amal | Done, 26 Dec; changes in protocol version 1.8 |
-| Report sections: footprint and CO2, limitations; slide outline | Amal | Drafts done, 26 Dec; to be added to the repository |
-| Hand-scoring of 50 answers by two scorers | Deepika (scorer 1), Niraj (scorer 2) | Scorer 1 done; scorer 2 open |
+| Report sections: footprint and CO2, limitations (`report/`); slide outline (`presentation/outline.md`) | Amal | Drafts in the repository |
+| Hand-scoring of 50 answers by two scorers, plus a blind third check of the 5 disagreements | Deepika (scorer 1), Niraj (scorer 2), Zeel (third check) | Done, 29 Dec (90% agreement, Cohen's kappa 0.83) |
 | Report and presentation | all | Open |
 
 ## Deadlines until submission
 
 | Date | What | Who |
 | --- | --- | --- |
-| 28 Dec | Pull request with slide outline, report drafts, protocol review and the cross-check scripts | Amal |
-| 29 Dec | RQ3 analysis rerun on the final data (all four timed repeats; smallest k within the limit of the best k) | Vighnajit |
-| 29 Dec | Manual scoring of 50 answers with both scorers' columns, agreement and chart | Deepika, Niraj |
 | 30 Dec | Report sections: RQ2, RQ3 and error analysis, manual check of 50 answers | Niraj, Vighnajit, Deepika |
 | 3 Jan | Conclusion and recommendation; first full slide draft | Zeel with all; Amal leads slides |
 | 6 Jan | Report and slides complete; team read-through | all |
@@ -100,6 +97,8 @@ Git; `index.py` recreates it.
 | `src/analyse_rq1.py`, `src/analyse_rq2.py`, `src/analyse_rq3.py` | Tables, 95% ranges, verdicts and plots per research question |
 | `src/audit_log.py` | Checks the run log (row counts, excluded rows, zero energy, idle row per session, repeat counts, idle power per session) and writes `results/log_audit.md` |
 | `src/analyse_footprint.py` | Indexing vs query energy, break-even, query-volume scenarios, whole-project totals and CO2 estimates; writes `results/footprint/` |
+| `src/verify_footprint.py`, `src/verify_audit.py` | Independent second implementation of the footprint analysis and log audit; writes `results/footprint_check/` |
+| `src/manual_scoring_sampling.py` and the other manual-scoring scripts | Draw the 50-answer sample (seed 20261223), merge both scorers, agreement, comparison with automatic metrics; write `results/manual_scoring/` |
 | `src/check_codecarbon.py` | One-off check of the CodeCarbon energy reading (10 Dec) |
 | `src/run_generation.py` | Local smoke test for development only; produces no results |
 
@@ -119,12 +118,15 @@ Git; `index.py` recreates it.
 | `results/rq1/`, `results/rq2/`, `results/rq3/` | Output of the analysis scripts |
 | `results/log_audit.md` | Output of `src/audit_log.py` |
 | `results/footprint/` | Output of `src/analyse_footprint.py` |
+| `results/footprint_check/` | Output of the independent cross-check scripts |
+| `results/manual_scoring/` | Sample, both scorers' scores, resolved scores, agreement and charts |
+| `report/`, `presentation/`, `docs/` | Report section drafts, slide outline, protocol review |
 | `pilot_2026-11-15/` | November pilot, kept as a record only |
 
 ## Results
 
 Computed with the team's analysis scripts on the final data. RQ1, RQ2 and the footprint
-results are final. RQ3 figures are provisional until the RQ3 rerun is pushed.
+results are final.
 
 ### RQ1: chunk size and overlap (block A)
 
